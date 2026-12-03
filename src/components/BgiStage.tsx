@@ -42,6 +42,44 @@ interface BgiStageProps {
 
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
 
+const COMPACT_SCENE_COPY: Record<string, { numberLabel: string; title: string; summary: string }> = {
+  scene1: {
+    numberLabel: 'Scene 1',
+    title: 'The Last Falling Star',
+    summary: 'One last star falls from the sky, striking the sleeping forest with a burst of energy.',
+  },
+  scene2: {
+    numberLabel: 'Scene 2',
+    title: 'The Birth of a Ghost',
+    summary: 'The fallen star gathers light and takes the form of a small ghostly boy.',
+  },
+  scene3: {
+    numberLabel: 'Scene 3',
+    title: 'Wandering Through the Forest',
+    summary: 'The boy wanders among the trees, meeting the quiet life still hidden in the forest.',
+  },
+  scene4: {
+    numberLabel: 'Scene 4',
+    title: 'A Quiet Encounter',
+    summary: 'He meets a girl who carries a faint trace of nature\'s light.',
+  },
+  scene5: {
+    numberLabel: 'Scene 5',
+    title: 'The Fading Light',
+    summary: 'His glow weakens. He tells her that he is running out of time.',
+  },
+  scene6: {
+    numberLabel: 'Scene 6',
+    title: 'Becoming One With Nature',
+    summary: 'Her grief awakens a wave of green energy that restores the forest.',
+  },
+  end: {
+    numberLabel: 'Finale',
+    title: 'The Forest Lives On',
+    summary: 'The boy is gone, but the living forest remains beneath the quiet moonlight.',
+  },
+};
+
 export function BgiStage({
   frame,
   isPlaying,
@@ -66,6 +104,7 @@ export function BgiStage({
   const totalFrames = getTotalFrames();
   const currentEntry = getTimelineEntryAtFrame(frame);
   const currentSceneIdx = SCENES.findIndex((s) => s.id === currentEntry.scene.id);
+  const activeStory = edition === 'compact' ? COMPACT_SCENE_COPY[currentEntry.scene.id] : currentEntry.scene;
 
   // Draw the current BGI frame cleanly without triggering React re-renders
   useEffect(() => {
@@ -284,14 +323,14 @@ export function BgiStage({
       {/* Active Scene Story Caption (story-focused without DOSBox dev details) */}
       <article className="rounded-xl border border-[#1E2D4D] bg-[#0D1426] p-5 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA3CC]">
-          <span className="font-medium text-[#C8DCFF]">{currentEntry.scene.numberLabel}</span>
+          <span className="font-medium text-[#C8DCFF]">{activeStory.numberLabel}</span>
           <span aria-hidden="true">·</span>
           <span className="text-[#E8DCB5]">Clair de Lune Nocturne</span>
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-[#E6EEFF]">
-          {currentEntry.scene.title}
+          {activeStory.title}
         </h1>
-        <p className="text-sm leading-relaxed text-[#B2C4E2]">{currentEntry.scene.summary}</p>
+        <p className="text-sm leading-relaxed text-[#B2C4E2]">{activeStory.summary}</p>
       </article>
     </section>
   );
