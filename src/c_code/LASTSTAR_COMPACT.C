@@ -37,7 +37,7 @@ void drawButterfly(int x, int y, int frame);
 void drawAnimals(int frame);
 void drawBoy(int x, int y, int frame, int fading);
 void drawGirl(int x, int y, int frame, int raised, int nature);
-void caption(char *message);
+void caption(const char *message);
 void playScene(int frames, SceneFrame drawFrame);
 void sceneOne(int frame);
 void sceneTwo(int frame);
@@ -49,7 +49,7 @@ void sceneSeven(int frame);
 
 int findBGIPath(char *path)
 {
-    char *folders[4] = {"C:\\TURBOC3\\BGI", "C:\\TC\\BGI",
+    const char *folders[4] = {"C:\\TURBOC3\\BGI", "C:\\TC\\BGI",
                         "C:\\BGI", ".\\BGI"};
     char testFile[96];
     FILE *file;
@@ -336,7 +336,7 @@ void caption(char *message)
 {
     setcolor(WHITE);
     settextstyle(DEFAULT_FONT, HORIZ_DIR, 1);
-    outtextxy(18, 334, message);
+    outtextxy(18, 334, (char *)message);
 }
 
 void playScene(int frames, SceneFrame drawFrame)
