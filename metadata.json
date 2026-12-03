@@ -1,0 +1,6 @@
+{
+  "name": "The Last Star — Turbo C BGI Animation",
+  "description": "Six-scene story animation of The Last Star coded in Borland Turbo C graphics.h for DOSBox with a live 640x480 16-color BGI player.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
