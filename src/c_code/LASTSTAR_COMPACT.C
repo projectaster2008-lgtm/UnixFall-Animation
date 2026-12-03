@@ -332,7 +332,7 @@ void drawGirl(int x, int y, int frame, int raised, int nature)
         drawSparkle(x + 24, y - 30, frame, LIGHTGREEN);
 }
 
-void caption(char *message)
+void caption(const char *message)
 {
     setcolor(WHITE);
     settextstyle(DEFAULT_FONT, HORIZ_DIR, 1);
