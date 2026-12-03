@@ -16,20 +16,9 @@ import { ScenePanel } from './components/ScenePanel';
 import { StudioTab, TopBar } from './components/TopBar';
 import { LAST_STAR_C_FILENAME, LAST_STAR_C_SOURCE } from './c_code/lastStarCSource';
 
-function getInitialFrame(): number {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      return getSceneStartFrame('scene1');
-    }
-  }
-  return 0;
-}
-
 export default function App() {
-  const initialFrame = getInitialFrame();
-  const [uiFrame, setUiFrame] = useState<number>(initialFrame);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [uiFrame, setUiFrame] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playSignal, setPlaySignal] = useState<number>(0);
   const [musicToggleSignal, setMusicToggleSignal] = useState<number>(0);
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
@@ -37,7 +26,7 @@ export default function App() {
   const [scanlines, setScanlines] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<StudioTab>('scenes');
 
-  const frameRef = useRef<number>(initialFrame);
+  const frameRef = useRef<number>(0);
   const totalFrames = getTotalFrames();
   const currentEntry = getTimelineEntryAtFrame(uiFrame);
 

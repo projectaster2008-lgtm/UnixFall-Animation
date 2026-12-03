@@ -101,6 +101,18 @@ export function BgiStage({
           data-testid="bgi-canvas"
           className="bgi-canvas block w-full aspect-[4/3] bg-black"
         />
+        {!isPlaying && frame === 0 && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              className="inline-flex items-center gap-2.5 rounded-xl border border-[#93B8F7]/50 bg-[#0D1426]/90 px-5 py-3 text-sm font-semibold text-[#E6EEFF] shadow-[0_0_24px_rgba(124,166,232,0.22)] hover:border-[#C8DCFF] hover:bg-[#172442] transition-colors cursor-pointer"
+            >
+              <Play className="h-4 w-4 fill-current text-[#C8DCFF]" aria-hidden="true" />
+              Play Animation
+            </button>
+          </div>
+        )}
         {scanlines && (
           <div
             aria-hidden="true"
