@@ -14,7 +14,8 @@ import { DosboxGuidePanel } from './components/DosboxGuidePanel';
 import { MusicPlayer } from './components/MusicPlayer';
 import { ScenePanel } from './components/ScenePanel';
 import { StudioTab, TopBar } from './components/TopBar';
-import { CSourceId, LAST_STAR_C_SOURCES } from './c_code/lastStarSources';
+import { LAST_STAR_C_SOURCES } from './c_code/lastStarSources';
+import type { CSourceId } from './c_code/lastStarSources';
 
 export default function App() {
   const [uiFrame, setUiFrame] = useState<number>(0);
@@ -108,7 +109,7 @@ export default function App() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [selectedCSource]);
 
   return (
