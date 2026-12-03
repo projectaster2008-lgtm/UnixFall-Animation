@@ -9,6 +9,7 @@ import {
   getTotalFrames,
 } from './animation/timeline';
 import { BgiStage } from './components/BgiStage';
+import type { AnimationEdition } from './components/BgiStage';
 import { CodePanel } from './components/CodePanel';
 import { DosboxGuidePanel } from './components/DosboxGuidePanel';
 import { MusicPlayer } from './components/MusicPlayer';
@@ -27,6 +28,7 @@ export default function App() {
   const [scanlines, setScanlines] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<StudioTab>('scenes');
   const [selectedCSourceId, setSelectedCSourceId] = useState<CSourceId>('original');
+  const [animationEdition, setAnimationEdition] = useState<AnimationEdition>('original');
 
   const selectedCSource = LAST_STAR_C_SOURCES[selectedCSourceId];
   const frameRef = useRef<number>(0);
@@ -36,7 +38,8 @@ export default function App() {
   useEffect(() => {
     document.body.dataset.state = isPlaying ? 'playing' : 'paused';
     document.body.dataset.scene = currentEntry.scene.id;
-  }, [isPlaying, currentEntry.scene.id]);
+    document.body.dataset.animationEdition = animationEdition;
+  }, [isPlaying, currentEntry.scene.id, animationEdition]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -138,6 +141,8 @@ export default function App() {
               onChangeSpeed={setSpeed}
               onToggleScanlines={() => setScanlines((s) => !s)}
               frameRef={frameRef}
+              edition={animationEdition}
+              onEditionChange={setAnimationEdition}
             />
             <MusicPlayer
               isAnimationPlaying={isPlaying}
