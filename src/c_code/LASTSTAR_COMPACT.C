@@ -13,7 +13,7 @@
 #define H 350
 #define GROUND 270
 #define STAR_COUNT 48
-#define FRAME_DELAY 38
+#define FRAME_DELAY 40
 
 typedef struct { int x, y, size; } Star;
 typedef void (*SceneFrame)(int);
@@ -461,12 +461,12 @@ int main(void)
     initializePalette();
     initializeWorld();
 
-    playScene(150, sceneOne);
-    playScene(135, sceneTwo);
-    playScene(150, sceneThree);
-    playScene(135, sceneFour);
-    playScene(135, sceneFive);
-    playScene(150, sceneSix);
+    playScene(240, sceneOne);
+    playScene(180, sceneTwo);
+    playScene(180, sceneThree);
+    playScene(220, sceneFour);
+    playScene(240, sceneFive);
+    playScene(200, sceneSix);
     playScene(120, sceneSeven);
 
     closegraph();
