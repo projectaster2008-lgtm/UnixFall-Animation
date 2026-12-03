@@ -19,6 +19,9 @@ import {
 } from '../animation/timeline';
 import { BgiBuffer } from '../bgi/BgiBuffer';
 import { renderBgiFrame } from '../bgi/renderScenes';
+import { renderCompactBgiFrame } from '../bgi/renderCompactScenes';
+
+export type AnimationEdition = 'original' | 'compact';
 
 interface BgiStageProps {
   frame: number;
@@ -33,6 +36,8 @@ interface BgiStageProps {
   onChangeSpeed: (speed: number) => void;
   onToggleScanlines: () => void;
   frameRef: React.MutableRefObject<number>;
+  edition: AnimationEdition;
+  onEditionChange: (edition: AnimationEdition) => void;
 }
 
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
@@ -50,6 +55,8 @@ export function BgiStage({
   onChangeSpeed,
   onToggleScanlines,
   frameRef,
+  edition,
+  onEditionChange,
 }: BgiStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bufferRef = useRef<BgiBuffer | null>(null);
@@ -74,11 +81,16 @@ export function BgiStage({
       imageDataRef.current = ctx.createImageData(BGI_WIDTH, BGI_HEIGHT);
     }
 
+    lastDrawnFrameRef.current = -1;
     let rafId = 0;
     const drawLoop = () => {
       const targetFrame = Math.floor(frameRef.current);
       if (targetFrame !== lastDrawnFrameRef.current && bufferRef.current && imageDataRef.current) {
-        renderBgiFrame(bufferRef.current, targetFrame);
+        if (edition === 'compact') {
+          renderCompactBgiFrame(bufferRef.current, targetFrame);
+        } else {
+          renderBgiFrame(bufferRef.current, targetFrame);
+        }
         imageDataRef.current.data.set(bufferRef.current.pixels);
         ctx.putImageData(imageDataRef.current, 0, 0);
         lastDrawnFrameRef.current = targetFrame;
@@ -88,10 +100,31 @@ export function BgiStage({
 
     rafId = window.requestAnimationFrame(drawLoop);
     return () => window.cancelAnimationFrame(rafId);
-  }, [frameRef]);
+  }, [frameRef, edition]);
 
   return (
     <section id="stage" aria-label="BGI animation stage" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-[#8BA3CC]">Browser animation</span>
+        <div role="group" aria-label="Choose animation edition" className="flex items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
+          <button
+            type="button"
+            aria-pressed={edition === 'original'}
+            onClick={() => onEditionChange('original')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edition === 'original' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+          >
+            Original
+          </button>
+          <button
+            type="button"
+            aria-pressed={edition === 'compact'}
+            onClick={() => onEditionChange('compact')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edition === 'compact' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+          >
+            Compact
+          </button>
+        </div>
+      </div>
       {/* 640x480 Moonlight Display Frame */}
       <div className="relative overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
         <canvas
@@ -99,6 +132,7 @@ export function BgiStage({
           width={BGI_WIDTH}
           height={BGI_HEIGHT}
           data-testid="bgi-canvas"
+          data-edition={edition}
           className="bgi-canvas block w-full aspect-[4/3] bg-black"
         />
         {!isPlaying && frame === 0 && (
