@@ -1,36 +1,27 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
-import { LAST_STAR_C_FILENAME, LAST_STAR_C_SOURCE } from '../c_code/lastStarCSource';
+import { CSourceId, LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
 
 interface CodePanelProps {
   onDownloadC: () => void;
+  selectedSourceId: CSourceId;
+  onSelectSource: (sourceId: CSourceId) => void;
 }
 
-const C_SECTIONS = [
-  { label: 'beginFrame() / endFrame()', anchor: 'void beginFrame(void)' },
-  { label: 'findBGIPath()', anchor: 'int findBGIPath(char *path)' },
-  { label: 'initMoonlightPalette()', anchor: 'void initMoonlightPalette(void)' },
-  { label: 'initWorldData()', anchor: 'void initWorldData(void)' },
-  { label: 'drawScene1()', anchor: 'void drawScene1(void)' },
-  { label: 'drawScene2()', anchor: 'void drawScene2(void)' },
-  { label: 'drawScene3()', anchor: 'void drawScene3(void)' },
-  { label: 'drawScene4()', anchor: 'void drawScene4(void)' },
-  { label: 'drawScene5()', anchor: 'void drawScene5(void)' },
-  { label: 'drawScene6()', anchor: 'void drawScene6(void)' },
-  { label: 'drawEndScreen()', anchor: 'void drawEndScreen(void)' },
-  { label: 'main()', anchor: 'int main(void)' },
-] as const;
-
-export function CodePanel({ onDownloadC }: CodePanelProps) {
+export function CodePanel({
+  onDownloadC,
+  selectedSourceId,
+  onSelectSource,
+}: CodePanelProps) {
   const [copied, setCopied] = useState(false);
-  const [selectedAnchor, setSelectedAnchor] = useState<string>(C_SECTIONS[0].anchor);
+  const source = LAST_STAR_C_SOURCES[selectedSourceId];
+  const [selectedAnchor, setSelectedAnchor] = useState<string>(source.sections[0].anchor);
   const preRef = useRef<HTMLPreElement | null>(null);
-
-  const lines = useMemo(() => LAST_STAR_C_SOURCE.split('\n'), []);
+  const lines = useMemo(() => source.source.split('\n'), [source.source]);
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(LAST_STAR_C_SOURCE);
+      await navigator.clipboard.writeText(source.source);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -38,36 +29,51 @@ export function CodePanel({ onDownloadC }: CodePanelProps) {
     }
   };
 
+  const handleSourceChange = (sourceId: CSourceId) => {
+    onSelectSource(sourceId);
+    setSelectedAnchor(LAST_STAR_C_SOURCES[sourceId].sections[0].anchor);
+    setCopied(false);
+  };
+
   const handleJump = (anchor: string) => {
     setSelectedAnchor(anchor);
-    const lineIdx = lines.findIndex((line) => line.includes(anchor));
-    if (lineIdx >= 0 && preRef.current) {
-      const lineHeight = 18;
-      preRef.current.scrollTop = Math.max(0, lineIdx * lineHeight - 16);
+    const lineIndex = lines.findIndex((line) => line.includes(anchor));
+    if (lineIndex >= 0 && preRef.current) {
+      preRef.current.scrollTop = Math.max(0, lineIndex * 18 - 16);
     }
   };
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <label htmlFor="c-jump-select" className="sr-only">
-            Jump to C function
-          </label>
-          <select
-            id="c-jump-select"
-            value={selectedAnchor}
-            onChange={(e) => handleJump(e.target.value)}
-            className="rounded-lg border border-[#2A3E68] bg-[#060A14] px-2.5 py-1.5 font-mono text-xs text-[#E6EEFF] focus-visible:outline-2 focus-visible:outline-[#C8DCFF]"
-          >
-            {C_SECTIONS.map((sec) => (
-              <option key={sec.anchor} value={sec.anchor}>
-                {sec.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="c-source-version" className="sr-only">Select C source edition</label>
+        <select
+          id="c-source-version"
+          value={selectedSourceId}
+          onChange={(event) => handleSourceChange(event.target.value as CSourceId)}
+          className="min-w-0 flex-1 rounded-lg border border-[#2A3E68] bg-[#060A14] px-2.5 py-1.5 font-mono text-xs text-[#E6EEFF] focus-visible:outline-2 focus-visible:outline-[#C8DCFF]"
+        >
+          <option value="original">{LAST_STAR_C_SOURCES.original.label}</option>
+          <option value="compact">{LAST_STAR_C_SOURCES.compact.label}</option>
+        </select>
 
+        <label htmlFor="c-jump-select" className="sr-only">Jump to C function</label>
+        <select
+          id="c-jump-select"
+          value={selectedAnchor}
+          onChange={(event) => handleJump(event.target.value)}
+          className="min-w-0 flex-1 rounded-lg border border-[#2A3E68] bg-[#060A14] px-2.5 py-1.5 font-mono text-xs text-[#E6EEFF] focus-visible:outline-2 focus-visible:outline-[#C8DCFF]"
+        >
+          {source.sections.map((section) => (
+            <option key={section.anchor} value={section.anchor}>
+              {section.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs text-[#8BA3CC]">{source.description}</div>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -93,7 +99,7 @@ export function CodePanel({ onDownloadC }: CodePanelProps) {
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#D6E4FF] px-3 py-1.5 text-xs font-semibold text-[#060A14] hover:bg-[#EAF1FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {LAST_STAR_C_FILENAME}
+            {source.filename}
           </button>
         </div>
       </div>
