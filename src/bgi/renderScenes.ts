@@ -1094,4 +1094,56 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
     drawSceneTransition(buf, localFrame, totalDur);
     return;
   }
+
+  if (sceneId === 'end') {
+    drawMoonlightSky(buf, localFrame, true);
+    for (let i = 0; i < STARS.length; i++) {
+      const s = STARS[i];
+      if ((i + Math.floor(localFrame / 6)) % 2 === 0) {
+        buf.putpixel(s.x, s.y, i % 3 === 0 ? BgiColor.YELLOW : BgiColor.LIGHTCYAN);
+      } else {
+        buf.putpixel(s.x, s.y, BgiColor.LIGHTBLUE);
+      }
+    }
+
+    drawGround(buf, 2);
+    for (const t of TREES) drawTree(buf, t, 2);
+    for (let i = 0; i < 14; i++) {
+      drawGrassTuft(buf, 36 + i * 44, GROUND_Y, 12, BgiColor.LIGHTGREEN);
+      drawFlower(
+        buf,
+        44 + i * 44,
+        GROUND_Y,
+        3,
+        i % 3 === 0 ? BgiColor.YELLOW : i % 3 === 1 ? BgiColor.LIGHTMAGENTA : BgiColor.LIGHTCYAN
+      );
+    }
+
+    // Gentle drifting starlight motes & serene wildlife in the awakened woods
+    for (let m = 0; m < 16; m++) {
+      const mx = 64 + ((m * 53 + localFrame) % 512);
+      const my = GROUND_Y - 26 - ((localFrame + m * 23) % 210);
+      drawStarCross(buf, mx, my, 2, m % 2 === 0 ? BgiColor.LIGHTCYAN : BgiColor.YELLOW);
+    }
+    drawBird(
+      buf,
+      140 + Math.round(localFrame * 1.4),
+      96 + Math.round(Math.sin(localFrame * 0.14) * 5),
+      Math.floor(localFrame / 6) % 2 === 0,
+      BgiColor.LIGHTCYAN
+    );
+    drawDeer(buf, 488, GROUND_Y, localFrame % 32 < 16 ? 0 : 1);
+
+    // Centered moonlit finale typography in the open sky + closing line over the meadow
+    drawStarCross(buf, 206, 128, 4, BgiColor.LIGHTCYAN);
+    drawStarCross(buf, 434, 128, 4, BgiColor.LIGHTCYAN);
+    buf.outtextxy(238, 120, 'THE END', BgiColor.BLACK, 3);
+    buf.outtextxy(236, 118, 'THE END', BgiColor.YELLOW, 3);
+
+    buf.outtextxy(153, 417, 'Though the star faded, the forest remains.', BgiColor.BLACK, 1);
+    buf.outtextxy(152, 416, 'Though the star faded, the forest remains.', BgiColor.WHITE, 1);
+
+    drawSceneTransition(buf, localFrame, totalDur);
+    return;
+  }
 }

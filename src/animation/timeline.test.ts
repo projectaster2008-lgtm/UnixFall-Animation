@@ -13,10 +13,10 @@ import {
   formatTimecode,
 } from './timeline';
 
-test('all 6 storyline scenes are defined with 16 BGI colors', () => {
-  assert.equal(SCENES.length, 6);
+test('all 7 storyline chapters including Finale are defined with 16 BGI colors', () => {
+  assert.equal(SCENES.length, 7);
   assert.equal(SCENES[0].id, 'scene1');
-  assert.equal(SCENES[SCENES.length - 1].id, 'scene6');
+  assert.equal(SCENES[SCENES.length - 1].id, 'end');
   assert.equal(Object.keys(BGI_PALETTE_RGB).length, 16);
   assert.deepEqual(BGI_PALETTE_RGB[BgiColor.YELLOW], [242, 228, 172]);
   assert.deepEqual(BGI_PALETTE_RGB[BgiColor.LIGHTCYAN], [164, 220, 248]);

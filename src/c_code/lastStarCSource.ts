@@ -175,6 +175,7 @@ void drawScene3(void);
 void drawScene4(void);
 void drawScene5(void);
 void drawScene6(void);
+void drawEndScreen(void);
 
 int findBGIPath(char *path) {
     static const char *candidates[] = {
@@ -1321,6 +1322,65 @@ void drawScene6(void) {
     }
 }
 
+/* Finale: The End beneath the living moonlit forest */
+void drawEndScreen(void) {
+    int f, i, totalDur;
+    totalDur = 120;
+
+    for (f = 0; f < totalDur; f++) {
+        if (checkInput() != 0) return;
+        beginFrame();
+
+        drawMoonlightSky(f, 1);
+        for (i = 0; i < STAR_COUNT; i++) {
+            if ((i + (f / 6)) % 2 == 0) {
+                putpixel(gStars[i].x, gStars[i].y, (i % 3 == 0) ? YELLOW : LIGHTCYAN);
+            } else {
+                putpixel(gStars[i].x, gStars[i].y, LIGHTBLUE);
+            }
+        }
+
+        drawGround(2);
+        for (i = 0; i < 10; i++) {
+            drawDeadOrAliveTree(gTrees[i], 2);
+        }
+        for (i = 0; i < 14; i++) {
+            drawGrassTuft(36 + i * 44, GROUND_Y, 12, LIGHTGREEN);
+            drawFlower(44 + i * 44, GROUND_Y, 3,
+                       (i % 3 == 0) ? YELLOW : (i % 3 == 1 ? LIGHTMAGENTA : LIGHTCYAN));
+        }
+
+        for (i = 0; i < 16; i++) {
+            drawStarCross(64 + ((i * 53 + f) % 512),
+                          GROUND_Y - 26 - ((f + i * 23) % 210),
+                          2, (i % 2 == 0) ? LIGHTCYAN : YELLOW);
+        }
+        drawBird(140 + (f * 7) / 5,
+                 96 + (int)(sin(f * 0.14) * 5),
+                 (f / 6) % 2 == 0,
+                 LIGHTCYAN);
+        drawDeer(488, GROUND_Y, (f % 32 < 16) ? 0 : 1);
+
+        drawStarCross(206, 128, 4, LIGHTCYAN);
+        drawStarCross(434, 128, 4, LIGHTCYAN);
+        settextstyle(DEFAULT_FONT, HORIZ_DIR, 2);
+        setcolor(BLACK);
+        drawText(246, 120, "THE END");
+        setcolor(YELLOW);
+        drawText(244, 118, "THE END");
+
+        settextstyle(DEFAULT_FONT, HORIZ_DIR, 1);
+        setcolor(BLACK);
+        drawText(137, 417, "Though the star faded, the forest remains.");
+        setcolor(WHITE);
+        drawText(136, 416, "Though the star faded, the forest remains.");
+
+        drawSceneTransition(f, totalDur, 0);
+        endFrame();
+        delay(FRAME_DELAY(42));
+    }
+}
+
 int main(void) {
     int gd = VGA, gm = VGAMED;
     int err;
@@ -1364,6 +1424,7 @@ int main(void) {
     if (!gQuit) drawScene4();
     if (!gQuit) drawScene5();
     if (!gQuit) drawScene6();
+    if (!gQuit) drawEndScreen();
 
     if (!gQuit) getch();
     closegraph();

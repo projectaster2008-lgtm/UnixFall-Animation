@@ -28,18 +28,19 @@ test('Turbo C source uses VGAMED double buffering, moonlight palette, and all 6 
   assert.ok(LAST_STAR_C_SOURCE.includes('void drawDeer('));
 });
 
-test('Turbo C source keeps background music separate, keeps borderless subtitles without box, and draws diagonal arm with green star tip', () => {
+test('Turbo C source keeps background music separate, keeps borderless subtitles without box, includes end scene, and draws diagonal arm with green star tip', () => {
   assert.equal(LAST_STAR_C_SOURCE.toLowerCase().includes('youtu'), false);
   assert.equal(LAST_STAR_C_SOURCE.includes('WNcsUNKlAKw'), false);
   assert.equal(LAST_STAR_C_SOURCE.includes('drawTitle('), false);
-  assert.equal(LAST_STAR_C_SOURCE.includes('drawEndScreen('), false);
+  assert.ok(LAST_STAR_C_SOURCE.includes('void drawEndScreen(void)'));
+  assert.ok(LAST_STAR_C_SOURCE.includes('if (!gQuit) drawEndScreen();'));
   assert.equal(LAST_STAR_C_SOURCE.includes('bar(32, 396, 608, 466)'), false);
   assert.equal(LAST_STAR_C_SOURCE.includes('rectangle(32, 396, 608, 466)'), false);
   assert.ok(LAST_STAR_C_SOURCE.includes('void drawSubtitles('));
   assert.ok(LAST_STAR_C_SOURCE.includes('"\\"Are you okay?\\""'));
   assert.ok(LAST_STAR_C_SOURCE.includes('"\\"I\'m running out of time.\\""'));
   assert.equal(LAST_STAR_C_SOURCE.includes('"THE LAST STAR"'), false);
-  assert.equal(LAST_STAR_C_SOURCE.includes('"THE END"'), false);
+  assert.ok(LAST_STAR_C_SOURCE.includes('"THE END"'));
   assert.ok(LAST_STAR_C_SOURCE.includes('line(x - 7, yPos - 30, x - 26, yPos - 51);'));
   assert.ok(LAST_STAR_C_SOURCE.includes('starX = x - 31;'));
   assert.ok(LAST_STAR_C_SOURCE.includes('starY = yPos - 56;'));

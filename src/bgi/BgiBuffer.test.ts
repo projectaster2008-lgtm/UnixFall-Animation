@@ -83,9 +83,9 @@ test('Scene 1 starts complete black, awakens stars, and keeps forest hidden whil
   assert.ok(diffPixels > 300, 'Expected Scene 5 looking-up and lying beats to differ visibly');
 });
 
-test('Top-left scene detail labels are removed and Scene 6 spawns woodland animals', () => {
+test('Top-left scene detail labels are removed, Scene 6 spawns woodland animals, and End scene renders finale', () => {
   const buf = new BgiBuffer();
-  for (const id of ['scene1', 'scene2', 'scene3', 'scene4', 'scene5', 'scene6'] as const) {
+  for (const id of ['scene1', 'scene2', 'scene3', 'scene4', 'scene5', 'scene6', 'end'] as const) {
     renderBgiFrame(buf, getSceneStartFrame(id) + 40);
     let topLeftTextPixels = 0;
     for (let y = 16; y < 24; y++) {
@@ -159,4 +159,18 @@ test('Top-left scene detail labels are removed and Scene 6 spawns woodland anima
     }
   }
   assert.ok(greenStarPixels > 20, `Expected glowing green star at hand tip in Scene 5, found ${greenStarPixels} green pixels`);
+
+  // End scene f=60 renders centered yellow "THE END" typography at (236..404, 118..142)
+  const endStart = getSceneStartFrame('end');
+  renderBgiFrame(buf, endStart + 60);
+  let endTextPixels = 0;
+  for (let y = 118; y <= 142; y++) {
+    for (let x = 236; x <= 404; x++) {
+      const idx = (y * BGI_WIDTH + x) * 4;
+      if (buf.pixels[idx] > 220 && buf.pixels[idx + 1] > 210 && buf.pixels[idx + 2] < 200) {
+        endTextPixels++;
+      }
+    }
+  }
+  assert.ok(endTextPixels > 120, `Expected centered yellow THE END typography in Finale, found ${endTextPixels} pixels`);
 });

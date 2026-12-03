@@ -226,9 +226,9 @@ export function BgiStage({
             onChange={(e) => onSeekFrame(Number(e.target.value))}
             className="w-full accent-[#C8DCFF] cursor-pointer"
           />
-          <div className="grid grid-cols-6 gap-1 text-[11px] font-mono text-[#6D85AD]">
+          <div className="grid grid-cols-7 gap-1 text-[11px] font-mono text-[#6D85AD]">
             {TIMELINE.map((item, idx) => {
-              const shortLabel = `S${idx + 1}`;
+              const shortLabel = item.scene.id === 'end' ? 'End' : `S${idx + 1}`;
               return (
                 <button
                   key={item.scene.id}

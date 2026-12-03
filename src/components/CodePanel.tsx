@@ -17,6 +17,7 @@ const C_SECTIONS = [
   { label: 'drawScene4()', anchor: 'void drawScene4(void)' },
   { label: 'drawScene5()', anchor: 'void drawScene5(void)' },
   { label: 'drawScene6()', anchor: 'void drawScene6(void)' },
+  { label: 'drawEndScreen()', anchor: 'void drawEndScreen(void)' },
   { label: 'main()', anchor: 'int main(void)' },
 ] as const;
 

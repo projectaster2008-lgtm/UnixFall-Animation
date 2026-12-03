@@ -42,7 +42,8 @@ export type SceneId =
   | 'scene3'
   | 'scene4'
   | 'scene5'
-  | 'scene6';
+  | 'scene6'
+  | 'end';
 
 export interface SceneDefinition {
   id: SceneId;
@@ -118,6 +119,16 @@ export const SCENES: readonly SceneDefinition[] = [
     summary:
       'Suddenly, the girl begins to glow and levitate. Instead of disappearing, she transforms and becomes one with nature. Her energy spreads throughout the forest, bringing life and woodland animals back around her. Though the boy is gone, the world they brought to life remains.',
     bgiTechniques: 'Levitation arc, expanding radial energy rings, woodland life',
+  },
+  {
+    id: 'end',
+    numberLabel: 'Finale',
+    title: 'The End',
+    cFunctionName: 'drawEndScreen',
+    durationFrames: 120,
+    summary:
+      'Though the star faded, the living forest they woke together glows beneath the quiet moonlight — The End.',
+    bgiTechniques: 'Moonlit starfield, flourishing trees, centered finale typography',
   },
 ] as const;
 
