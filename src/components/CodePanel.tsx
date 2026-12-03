@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
-import { CSourceId, LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
+import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
+import type { CSourceId } from '../c_code/lastStarSources';
 
 interface CodePanelProps {
   onDownloadC: () => void;
