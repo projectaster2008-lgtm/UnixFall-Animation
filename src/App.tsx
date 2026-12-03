@@ -14,7 +14,7 @@ import { DosboxGuidePanel } from './components/DosboxGuidePanel';
 import { MusicPlayer } from './components/MusicPlayer';
 import { ScenePanel } from './components/ScenePanel';
 import { StudioTab, TopBar } from './components/TopBar';
-import { LAST_STAR_C_FILENAME, LAST_STAR_C_SOURCE } from './c_code/lastStarCSource';
+import { CSourceId, LAST_STAR_C_SOURCES } from './c_code/lastStarSources';
 
 export default function App() {
   const [uiFrame, setUiFrame] = useState<number>(0);
@@ -25,18 +25,18 @@ export default function App() {
   const [speed, setSpeed] = useState<number>(0.5);
   const [scanlines, setScanlines] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<StudioTab>('scenes');
+  const [selectedCSourceId, setSelectedCSourceId] = useState<CSourceId>('original');
 
+  const selectedCSource = LAST_STAR_C_SOURCES[selectedCSourceId];
   const frameRef = useRef<number>(0);
   const totalFrames = getTotalFrames();
   const currentEntry = getTimelineEntryAtFrame(uiFrame);
 
-  // Sync body attributes for accessibility and automated state verification
   useEffect(() => {
     document.body.dataset.state = isPlaying ? 'playing' : 'paused';
     document.body.dataset.scene = currentEntry.scene.id;
   }, [isPlaying, currentEntry.scene.id]);
 
-  // Playback clock at 24fps * speed; updates React UI state at <= 8Hz to avoid 60Hz setState churn
   useEffect(() => {
     if (!isPlaying) return;
 
@@ -49,16 +49,13 @@ export default function App() {
       lastTime = now;
 
       let next = frameRef.current + dtSec * BASE_FPS * speed;
-      if (next >= totalFrames) {
-        next = 0;
-      }
+      if (next >= totalFrames) next = 0;
       frameRef.current = next;
 
       if (now - lastUiSync >= 120) {
         setUiFrame(clampFrame(next));
         lastUiSync = now;
       }
-
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -88,16 +85,12 @@ export default function App() {
 
   const handlePrevScene = useCallback(() => {
     const idx = SCENES.findIndex((s) => s.id === currentEntry.scene.id);
-    if (idx > 0) {
-      handleJumpToScene(SCENES[idx - 1].id);
-    }
+    if (idx > 0) handleJumpToScene(SCENES[idx - 1].id);
   }, [currentEntry.scene.id, handleJumpToScene]);
 
   const handleNextScene = useCallback(() => {
     const idx = SCENES.findIndex((s) => s.id === currentEntry.scene.id);
-    if (idx >= 0 && idx < SCENES.length - 1) {
-      handleJumpToScene(SCENES[idx + 1].id);
-    }
+    if (idx >= 0 && idx < SCENES.length - 1) handleJumpToScene(SCENES[idx + 1].id);
   }, [currentEntry.scene.id, handleJumpToScene]);
 
   const handleRestart = useCallback(() => {
@@ -107,29 +100,29 @@ export default function App() {
   }, [seekToFrame]);
 
   const handleDownloadC = useCallback(() => {
-    const blob = new Blob([LAST_STAR_C_SOURCE], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([selectedCSource.source], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = LAST_STAR_C_FILENAME;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = selectedCSource.filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, []);
+  }, [selectedCSource]);
 
   return (
     <div className="min-h-screen bg-[#060A14] bg-[radial-gradient(ellipse_at_top,_rgba(100,145,235,0.10),_transparent_65%)] text-[#E6EEFF]">
       <TopBar
         onSelectTab={setActiveTab}
         onDownloadC={handleDownloadC}
+        downloadFilename={selectedCSource.filename}
         isMusicPlaying={isMusicPlaying}
         onToggleMusic={() => setMusicToggleSignal((s) => s + 1)}
       />
 
       <main className="mx-auto max-w-[1360px] px-6 py-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* Primary Visual Stage & Clair de Lune Soundtrack */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
             <BgiStage
               frame={uiFrame}
@@ -145,7 +138,6 @@ export default function App() {
               onToggleScanlines={() => setScanlines((s) => !s)}
               frameRef={frameRef}
             />
-
             <MusicPlayer
               isAnimationPlaying={isPlaying}
               playSignal={playSignal}
@@ -154,7 +146,6 @@ export default function App() {
             />
           </div>
 
-          {/* Right Inspector Deck */}
           <aside
             aria-label="Storyline and Turbo C source inspector"
             className="lg:col-span-5 xl:col-span-4 rounded-xl border border-[#1E2D4D] bg-[#0D1426] p-4 flex flex-col gap-4"
@@ -169,11 +160,9 @@ export default function App() {
                 role="tab"
                 aria-selected={activeTab === 'scenes'}
                 onClick={() => setActiveTab('scenes')}
-                className={`rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === 'scenes'
-                    ? 'bg-[#172442] text-[#D6E4FF]'
-                    : 'text-[#8BA3CC] hover:text-[#E6EEFF]'
-                }`}
+                className={activeTab === 'scenes'
+                  ? 'rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer bg-[#172442] text-[#D6E4FF]'
+                  : 'rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer text-[#8BA3CC] hover:text-[#E6EEFF]'}
               >
                 Scenes
               </button>
@@ -182,11 +171,9 @@ export default function App() {
                 role="tab"
                 aria-selected={activeTab === 'code'}
                 onClick={() => setActiveTab('code')}
-                className={`rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === 'code'
-                    ? 'bg-[#172442] text-[#D6E4FF]'
-                    : 'text-[#8BA3CC] hover:text-[#E6EEFF]'
-                }`}
+                className={activeTab === 'code'
+                  ? 'rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer bg-[#172442] text-[#D6E4FF]'
+                  : 'rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer text-[#8BA3CC] hover:text-[#E6EEFF]'}
               >
                 C Source
               </button>
@@ -195,11 +182,9 @@ export default function App() {
                 role="tab"
                 aria-selected={activeTab === 'dosbox'}
                 onClick={() => setActiveTab('dosbox')}
-                className={`rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === 'dosbox'
-                    ? 'bg-[#172442] text-[#D6E4FF]'
-                    : 'text-[#8BA3CC] hover:text-[#E6EEFF]'
-                }`}
+                className={activeTab === 'dosbox'
+                  ? 'rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer bg-[#172442] text-[#D6E4FF]'
+                  : 'rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer text-[#8BA3CC] hover:text-[#E6EEFF]'}
               >
                 DOSBox Setup
               </button>
@@ -211,7 +196,13 @@ export default function App() {
                 onJumpToScene={handleJumpToScene}
               />
             )}
-            {activeTab === 'code' && <CodePanel onDownloadC={handleDownloadC} />}
+            {activeTab === 'code' && (
+              <CodePanel
+                onDownloadC={handleDownloadC}
+                selectedSourceId={selectedCSourceId}
+                onSelectSource={setSelectedCSourceId}
+              />
+            )}
             {activeTab === 'dosbox' && <DosboxGuidePanel />}
           </aside>
         </div>
