@@ -506,16 +506,16 @@ function drawSubtitles(
   line2: string,
   labelColor: BgiColor
 ): void {
-  // Borderless subtitles floating over the scene with a 1px shadow (no text box)
-  buf.outtextxy(49, 409, label, BgiColor.BLACK, 1);
-  buf.outtextxy(48, 408, label, labelColor, 1);
+  // Enlarged borderless subtitles floating over the meadow (scale 2 = 16px tall)
+  buf.outtextxy(42, 386, label, BgiColor.BLACK, 2);
+  buf.outtextxy(40, 384, label, labelColor, 2);
 
-  buf.outtextxy(49, 427, line1, BgiColor.BLACK, 1);
-  buf.outtextxy(48, 426, line1, BgiColor.WHITE, 1);
+  buf.outtextxy(42, 414, line1, BgiColor.BLACK, 2);
+  buf.outtextxy(40, 412, line1, BgiColor.WHITE, 2);
 
   if (line2.length > 0) {
-    buf.outtextxy(49, 444, line2, BgiColor.BLACK, 1);
-    buf.outtextxy(48, 443, line2, BgiColor.WHITE, 1);
+    buf.outtextxy(42, 440, line2, BgiColor.BLACK, 2);
+    buf.outtextxy(40, 438, line2, BgiColor.WHITE, 2);
   }
 }
 
@@ -625,7 +625,7 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'At first, the sky lay black and completely silent...',
+        'At first, only darkness.',
         '',
         BgiColor.LIGHTCYAN
       );
@@ -633,32 +633,32 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'Then countless stars began to shine, waking the endless dark',
-        'with soft silver and moonlit glimmer.',
+        'Stars awaken the dark sky',
+        'with silver moonlight.',
         BgiColor.LIGHTCYAN
       );
     } else if (localFrame < 156) {
       drawSubtitles(
         buf,
         'Narrator',
-        'Slowly, one by one, their light dimmed and faded away,',
-        'leaving the cold night quieter with every passing moment.',
+        'One by one, their light',
+        'fades into the night.',
         BgiColor.LIGHTCYAN
       );
     } else if (localFrame < 192) {
       drawSubtitles(
         buf,
         'Narrator',
-        'Until only one star remained - our last star, shining alone',
-        'across the vast, empty sky.',
+        'Only the last star shines',
+        'alone in the sky.',
         BgiColor.YELLOW
       );
     } else {
       drawSubtitles(
         buf,
         'Narrator',
-        'At last it fell toward Earth, crashing into a dark lifeless',
-        'forest in a luminous burst of starlight.',
+        'It falls to a dark forest',
+        'in a burst of starlight.',
         BgiColor.YELLOW
       );
     }
@@ -705,16 +705,16 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'From the fallen star, a celestial spirit takes the form of a boy.',
-        'Pale moonlight gathers gently around him as he begins to walk.',
+        'From the star, a boy spirit',
+        'rises under pale moonlight.',
         BgiColor.YELLOW
       );
     } else {
       drawSubtitles(
         buf,
         'Narrator',
-        'Every footstep brings quiet life to the earth: moonlit flowers',
-        'bloom, soft plants sprout, and shadows turn into silver light.',
+        'Each step blooms flowers',
+        'and wakes the silent woods.',
         BgiColor.YELLOW
       );
     }
@@ -812,16 +812,16 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'He meets a spirit born of nature. As they draw close together,',
-        'their shared moonlight awakens warmth across the sleeping woods.',
+        'He meets a nature spirit.',
+        'Their shared light grows.',
         BgiColor.LIGHTCYAN
       );
     } else {
       drawSubtitles(
         buf,
         'Narrator',
-        'United beneath the moon, their bright harmony transforms the',
-        'forest into a joyful, radiant sanctuary of glowing blossoms.',
+        'Together they fill the',
+        'woods with radiant life.',
         BgiColor.YELLOW
       );
     }
@@ -893,16 +893,16 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'Unnoticed at first, the boy\'s celestial glow slowly weakens.',
-        'He is the last of an ancient, defective kind, and unstable.',
+        'Slowly, his light fades.',
+        'Last of an unstable kind.',
         BgiColor.YELLOW
       );
     } else if (localFrame < 116) {
       drawSubtitles(
         buf,
         'Narrator',
-        'As pale petals drift in the quiet moonlight, the forest dims',
-        'around them, and the girl steps near with gentle worry.',
+        'The woods dim under quiet',
+        'moonlight as she worries.',
         BgiColor.LIGHTCYAN
       );
     } else if (localFrame < 166) {
@@ -973,24 +973,24 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'The boy reaches toward the girl with a final, fading smile...',
-        'and vanishes into thin air before their hands can meet.',
+        'He reaches out to her,',
+        'then vanishes into thin air.',
         BgiColor.YELLOW
       );
     } else if (localFrame < 150) {
       drawSubtitles(
         buf,
         'Narrator',
-        'After he disappears, she stands alone in the quiet moonlight,',
-        'reaching up toward the last drifting motes of his starlight.',
+        'Alone, she gazes upward',
+        'toward his fading star.',
         BgiColor.LIGHTCYAN
       );
     } else {
       drawSubtitles(
         buf,
         'Narrator',
-        'Overwhelmed by sorrow, she sinks and lies upon the forest floor,',
-        'her sparkling tears drifting gently like glowing fireflies.',
+        'She sinks to the ground,',
+        'weeping glowing tears.',
         BgiColor.YELLOW
       );
     }
@@ -1069,24 +1069,24 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
       drawSubtitles(
         buf,
         'Narrator',
-        'Suddenly, the girl begins to glow and gently levitate above',
-        'the blossoms, bathed in serene silver-emerald moonlight.',
+        'Suddenly she glows and',
+        'rises into the moonlight.',
         BgiColor.YELLOW
       );
     } else if (localFrame < 135) {
       drawSubtitles(
         buf,
         'Narrator',
-        'She transforms and becomes one with nature as birds, deer,',
-        'rabbits, and butterflies awaken across the glowing woods.',
+        'She becomes one with nature',
+        'and awakens woodland life.',
         BgiColor.YELLOW
       );
     } else {
       drawSubtitles(
         buf,
         'Narrator',
-        'Though the boy is gone, the living forest they woke together',
-        'remains full of life beneath the quiet moonlight.',
+        'He is gone, yet their',
+        'living forest shines on.',
         BgiColor.YELLOW
       );
     }
@@ -1140,8 +1140,8 @@ export function renderBgiFrame(buf: BgiBuffer, globalFrame: number): void {
     buf.outtextxy(238, 120, 'THE END', BgiColor.BLACK, 3);
     buf.outtextxy(236, 118, 'THE END', BgiColor.YELLOW, 3);
 
-    buf.outtextxy(153, 417, 'Though the star faded, the forest remains.', BgiColor.BLACK, 1);
-    buf.outtextxy(152, 416, 'Though the star faded, the forest remains.', BgiColor.WHITE, 1);
+    buf.outtextxy(162, 416, 'The forest lives on.', BgiColor.BLACK, 2);
+    buf.outtextxy(160, 414, 'The forest lives on.', BgiColor.WHITE, 2);
 
     drawSceneTransition(buf, localFrame, totalDur);
     return;

@@ -116,22 +116,22 @@ test('Top-left scene detail labels are removed, Scene 6 spawns woodland animals,
   }
   assert.ok(deerPixels > 35, `Expected spawned deer silhouette in Scene 6, found ${deerPixels} bright pixels`);
 
-  // Verify no black box behind subtitles ((36, 402) stays green), while subtitle text pixels appear at y=426..433
+  // Verify no black box behind subtitles ((36, 402) stays green), while enlarged 2x subtitle pixels appear at y=412..428
   const boxCornerIdx = (402 * BGI_WIDTH + 36) * 4;
   assert.equal(buf.pixels[boxCornerIdx], 32);
   assert.equal(buf.pixels[boxCornerIdx + 1], 92);
   assert.equal(buf.pixels[boxCornerIdx + 2], 88);
 
   let subtitleTextPixels = 0;
-  for (let y = 426; y <= 433; y++) {
-    for (let x = 48; x < 220; x++) {
+  for (let y = 412; y <= 428; y++) {
+    for (let x = 40; x < 220; x++) {
       const idx = (y * BGI_WIDTH + x) * 4;
       if (buf.pixels[idx] > 200 && buf.pixels[idx + 1] > 200 && buf.pixels[idx + 2] > 200) {
         subtitleTextPixels++;
       }
     }
   }
-  assert.ok(subtitleTextPixels > 40, `Expected floating subtitle text pixels, found ${subtitleTextPixels}`);
+  assert.ok(subtitleTextPixels > 120, `Expected enlarged floating subtitle text pixels, found ${subtitleTextPixels}`);
 
   // Scene 5 f=100 has girl's shortened arm pointing diagonally up-left with a glowing green star at its tip (313, 304)
   const s5Start = getSceneStartFrame('scene5');

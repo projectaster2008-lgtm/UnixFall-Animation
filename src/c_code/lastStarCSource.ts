@@ -763,25 +763,25 @@ void drawText(int x, int y, const char *text) {
     outtextxy(x, y, (char *)text);
 }
 
-/* Borderless subtitles floating cleanly over the scene (no box or border) */
+/* Enlarged borderless subtitles floating cleanly over the meadow (no box or border) */
 void drawSubtitles(const char *label, const char *line1, const char *line2, int labelColor) {
-    settextstyle(DEFAULT_FONT, HORIZ_DIR, 1);
+    settextstyle(DEFAULT_FONT, HORIZ_DIR, 2);
 
     setcolor(BLACK);
-    drawText(49, 409, label);
+    drawText(26, 386, label);
     setcolor(labelColor);
-    drawText(48, 408, label);
+    drawText(24, 384, label);
 
     setcolor(BLACK);
-    drawText(49, 427, line1);
+    drawText(26, 414, line1);
     setcolor(WHITE);
-    drawText(48, 426, line1);
+    drawText(24, 412, line1);
 
     if (line2[0] != '\0') {
         setcolor(BLACK);
-        drawText(49, 444, line2);
+        drawText(26, 440, line2);
         setcolor(WHITE);
-        drawText(48, 443, line2);
+        drawText(24, 438, line2);
     }
 }
 
@@ -898,28 +898,28 @@ void drawScene1(void) {
 
         if (f < 24) {
             drawSubtitles("Narrator",
-                "At first, the sky lay black and completely",
-                "silent, with no stars and no trees below.",
+                "At first, only darkness.",
+                "",
                 LIGHTCYAN);
         } else if (f < 80) {
             drawSubtitles("Narrator",
-                "Then countless stars awakened, filling the",
-                "darkness with gentle silver starlight.",
+                "Stars awaken the dark sky",
+                "with silver moonlight.",
                 LIGHTCYAN);
         } else if (f < 156) {
             drawSubtitles("Narrator",
-                "Slowly, one by one, their light dimmed and",
-                "faded away into the endless night.",
+                "One by one, their light",
+                "fades into the night.",
                 LIGHTCYAN);
         } else if (f < 192) {
             drawSubtitles("Narrator",
-                "Until only one star remained - our last star,",
-                "shining alone across the empty sky.",
+                "Only the last star shines",
+                "alone in the sky.",
                 YELLOW);
         } else {
             drawSubtitles("Narrator",
-                "At last it fell toward Earth, crashing into",
-                "a dark forest in a burst of moonlight.",
+                "It falls to a dark forest",
+                "in a burst of starlight.",
                 YELLOW);
         }
 
@@ -969,13 +969,13 @@ void drawScene2(void) {
 
         if (f < 90) {
             drawSubtitles("Narrator",
-                "A celestial spirit takes the form of a boy.",
-                "Pale moonlight gathers as he begins to walk.",
+                "From the star, a boy spirit",
+                "rises under pale moonlight.",
                 YELLOW);
         } else {
             drawSubtitles("Narrator",
-                "His footsteps awaken flowers and soft plants,",
-                "turning dark shadows into silver light.",
+                "Each step blooms flowers",
+                "and wakes the silent woods.",
                 YELLOW);
         }
 
@@ -1059,13 +1059,13 @@ void drawScene3(void) {
 
         if (f < 75) {
             drawSubtitles("Narrator",
-                "He meets a nature spirit. As they draw",
-                "near, their moonlight warms the woods.",
+                "He meets a nature spirit.",
+                "Their shared light grows.",
                 LIGHTCYAN);
         } else {
             drawSubtitles("Narrator",
-                "United under the moon, their harmony",
-                "turns the forest into a radiant garden.",
+                "Together they fill the",
+                "woods with radiant life.",
                 YELLOW);
         }
 
@@ -1136,13 +1136,13 @@ void drawScene4(void) {
 
         if (f < 62) {
             drawSubtitles("Narrator",
-                "The boy's celestial glow slowly weakens.",
-                "He is the last of an unstable kind.",
+                "Slowly, his light fades.",
+                "Last of an unstable kind.",
                 YELLOW);
         } else if (f < 116) {
             drawSubtitles("Narrator",
-                "Pale petals drift in quiet moonlight as",
-                "the forest dims and she watches in worry.",
+                "The woods dim under quiet",
+                "moonlight as she worries.",
                 LIGHTCYAN);
         } else if (f < 166) {
             drawSubtitles("Girl:", "\"Are you okay?\"", "", LIGHTGREEN);
@@ -1209,18 +1209,18 @@ void drawScene5(void) {
 
         if (f < 65) {
             drawSubtitles("Narrator",
-                "He reaches for her with one final smile,",
-                "then vanishes before their hands can meet.",
+                "He reaches out to her,",
+                "then vanishes into thin air.",
                 YELLOW);
         } else if (f < 150) {
             drawSubtitles("Narrator",
-                "After he is gone, she stands alone in the",
-                "moonlight, reaching up toward his sky.",
+                "Alone, she gazes upward",
+                "toward his fading star.",
                 LIGHTCYAN);
         } else {
             drawSubtitles("Narrator",
-                "Overcome by sorrow, she sinks and lies on",
-                "the forest floor as sparkling tears fall.",
+                "She sinks to the ground,",
+                "weeping glowing tears.",
                 YELLOW);
         }
 
@@ -1301,18 +1301,18 @@ void drawScene6(void) {
 
         if (f < 70) {
             drawSubtitles("Narrator",
-                "The girl begins to glow and gently rise",
-                "above the flowers under soft moonlight.",
+                "Suddenly she glows and",
+                "rises into the moonlight.",
                 YELLOW);
         } else if (f < 135) {
             drawSubtitles("Narrator",
-                "Becoming one with nature, birds, deer,",
-                "rabbits, and butterflies awaken all around.",
+                "She becomes one with nature",
+                "and awakens woodland life.",
                 YELLOW);
         } else {
             drawSubtitles("Narrator",
-                "Though the boy is gone, the living forest",
-                "remains full of life under calm moonlight.",
+                "He is gone, yet their",
+                "living forest shines on.",
                 YELLOW);
         }
 
@@ -1369,11 +1369,11 @@ void drawEndScreen(void) {
         setcolor(YELLOW);
         drawText(244, 118, "THE END");
 
-        settextstyle(DEFAULT_FONT, HORIZ_DIR, 1);
+        settextstyle(DEFAULT_FONT, HORIZ_DIR, 2);
         setcolor(BLACK);
-        drawText(137, 417, "Though the star faded, the forest remains.");
+        drawText(122, 416, "The forest lives on.");
         setcolor(WHITE);
-        drawText(136, 416, "Though the star faded, the forest remains.");
+        drawText(120, 414, "The forest lives on.");
 
         drawSceneTransition(f, totalDur, 0);
         endFrame();
