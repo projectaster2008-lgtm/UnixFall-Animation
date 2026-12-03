@@ -103,6 +103,21 @@ export default function App() {
     setPlaySignal((s) => s + 1);
   }, [seekToFrame]);
 
+  const handleSelectCSource = useCallback((sourceId: CSourceId) => {
+    setSelectedCSourceId(sourceId);
+    setAnimationEdition(sourceId);
+  }, []);
+
+  const handleSelectEdition = useCallback((edition: AnimationEdition) => {
+    setAnimationEdition(edition);
+    setSelectedCSourceId(edition);
+  }, []);
+
+  const handlePlayAnimation = useCallback(() => {
+    setIsPlaying(true);
+    setPlaySignal((s) => s + 1);
+  }, []);
+
   const handleDownloadC = useCallback(() => {
     const blob = new Blob([selectedCSource.source], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -142,7 +157,7 @@ export default function App() {
               onToggleScanlines={() => setScanlines((s) => !s)}
               frameRef={frameRef}
               edition={animationEdition}
-              onEditionChange={setAnimationEdition}
+              onEditionChange={handleSelectEdition}
             />
             <MusicPlayer
               isAnimationPlaying={isPlaying}
@@ -206,7 +221,9 @@ export default function App() {
               <CodePanel
                 onDownloadC={handleDownloadC}
                 selectedSourceId={selectedCSourceId}
-                onSelectSource={setSelectedCSourceId}
+                onSelectSource={handleSelectCSource}
+                isAnimationPlaying={isPlaying}
+                onPlayAnimation={handlePlayAnimation}
               />
             )}
             {activeTab === 'dosbox' && <DosboxGuidePanel />}

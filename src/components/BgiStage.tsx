@@ -20,8 +20,10 @@ import {
 import { BgiBuffer } from '../bgi/BgiBuffer';
 import { renderBgiFrame } from '../bgi/renderScenes';
 import { renderCompactBgiFrame } from '../bgi/renderCompactScenes';
+import { renderCompressedBgiFrame } from '../bgi/renderCompressedScenes';
+import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
 
-export type AnimationEdition = 'original' | 'compact';
+export type AnimationEdition = 'original' | 'compact' | 'compressed';
 
 interface BgiStageProps {
   frame: number;
@@ -127,6 +129,8 @@ export function BgiStage({
       if (targetFrame !== lastDrawnFrameRef.current && bufferRef.current && imageDataRef.current) {
         if (edition === 'compact') {
           renderCompactBgiFrame(bufferRef.current, targetFrame);
+        } else if (edition === 'compressed') {
+          renderCompressedBgiFrame(bufferRef.current, targetFrame);
         } else {
           renderBgiFrame(bufferRef.current, targetFrame);
         }
@@ -144,13 +148,17 @@ export function BgiStage({
   return (
     <section id="stage" aria-label="BGI animation stage" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium text-[#8BA3CC]">Browser animation</span>
+        <div className="flex items-center gap-2 text-xs text-[#8BA3CC]">
+          <span className="font-medium">Browser animation</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono text-[#C8DCFF]">{LAST_STAR_C_SOURCES[edition].filename}</span>
+        </div>
         <div role="group" aria-label="Choose animation edition" className="flex items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
           <button
             type="button"
             aria-pressed={edition === 'original'}
             onClick={() => onEditionChange('original')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edition === 'original' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${edition === 'original' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
           >
             Original
           </button>
@@ -158,9 +166,17 @@ export function BgiStage({
             type="button"
             aria-pressed={edition === 'compact'}
             onClick={() => onEditionChange('compact')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${edition === 'compact' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${edition === 'compact' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
           >
             Compact
+          </button>
+          <button
+            type="button"
+            aria-pressed={edition === 'compressed'}
+            onClick={() => onEditionChange('compressed')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${edition === 'compressed' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+          >
+            Compressed
           </button>
         </div>
       </div>

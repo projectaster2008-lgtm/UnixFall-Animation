@@ -1,7 +1,8 @@
 import compactSource from './LASTSTAR_COMPACT.C?raw';
+import compressedSource from './LASTMIN.C?raw';
 import { LAST_STAR_C_FILENAME, LAST_STAR_C_SOURCE } from './lastStarCSource';
 
-export type CSourceId = 'original' | 'compact';
+export type CSourceId = 'original' | 'compact' | 'compressed';
 
 export interface CSourceSection {
   label: string;
@@ -60,6 +61,31 @@ export const LAST_STAR_C_SOURCES: Record<CSourceId, CSourceDefinition> = {
       { label: 'Scene 5', anchor: 'void sceneFive(int frame)' },
       { label: 'Scene 6', anchor: 'void sceneSix(int frame)' },
       { label: 'Final Scene', anchor: 'void sceneSeven(int frame)' },
+      { label: 'Main', anchor: 'int main(void)' },
+    ],
+  },
+  compressed: {
+    id: 'compressed',
+    label: 'Compressed Original / Reusable',
+    filename: 'LASTMIN.C',
+    source: compressedSource,
+    description: 'Exact Original output compressed with reusable primitives, data tables, and a shared scene runner.',
+    sections: [
+      { label: 'Reusable Primitives', anchor: 'static int fitR(int r)' },
+      { label: 'BGI Driver', anchor: 'static int findBGI(char *out)' },
+      { label: 'Palette & World', anchor: 'static void initWorld(void)' },
+      { label: 'Shared Backdrop', anchor: 'static void drawBackdrop(int f, int rad, int sn, int sm)' },
+      { label: 'Boy Spirit', anchor: 'static void drawBoy(int x, int y, int al, int reach, int walk, int seed)' },
+      { label: 'Girl Spirit', anchor: 'static void drawGirl(int x, int y, int gl, int pose, int lift, int walk, int out)' },
+      { label: 'Data Subtitles', anchor: 'static void drawCues(int f, const Cue *c, int n)' },
+      { label: 'Shared Scene Runner', anchor: 'static void runScene(int dur, int ms, int skipIn, SceneFn fn)' },
+      { label: 'Scene 1', anchor: 'static void s1(int f, int d)' },
+      { label: 'Scene 2', anchor: 'static void s2(int f, int d)' },
+      { label: 'Scene 3', anchor: 'static void s3(int f, int d)' },
+      { label: 'Scene 4', anchor: 'static void s4(int f, int d)' },
+      { label: 'Scene 5', anchor: 'static void s5(int f, int d)' },
+      { label: 'Scene 6', anchor: 'static void s6(int f, int d)' },
+      { label: 'Final Scene', anchor: 'static void sEnd(int f, int d)' },
       { label: 'Main', anchor: 'int main(void)' },
     ],
   },

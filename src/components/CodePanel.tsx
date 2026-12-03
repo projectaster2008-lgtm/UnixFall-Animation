@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download } from 'lucide-react';
+import { Check, Copy, Download, Play } from 'lucide-react';
 import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
 import type { CSourceId } from '../c_code/lastStarSources';
 
@@ -7,16 +7,23 @@ interface CodePanelProps {
   onDownloadC: () => void;
   selectedSourceId: CSourceId;
   onSelectSource: (sourceId: CSourceId) => void;
+  isAnimationPlaying?: boolean;
+  onPlayAnimation?: () => void;
 }
 
 export function CodePanel({
   onDownloadC,
   selectedSourceId,
   onSelectSource,
+  isAnimationPlaying = false,
+  onPlayAnimation,
 }: CodePanelProps) {
   const [copied, setCopied] = useState(false);
   const source = LAST_STAR_C_SOURCES[selectedSourceId];
   const [selectedAnchor, setSelectedAnchor] = useState<string>(source.sections[0].anchor);
+  const activeAnchor = source.sections.some((s) => s.anchor === selectedAnchor)
+    ? selectedAnchor
+    : source.sections[0].anchor;
   const preRef = useRef<HTMLPreElement | null>(null);
   const lines = useMemo(() => source.source.split('\n'), [source.source]);
 
@@ -54,14 +61,17 @@ export function CodePanel({
           onChange={(event) => handleSourceChange(event.target.value as CSourceId)}
           className="min-w-0 flex-1 rounded-lg border border-[#2A3E68] bg-[#060A14] px-2.5 py-1.5 font-mono text-xs text-[#E6EEFF] focus-visible:outline-2 focus-visible:outline-[#C8DCFF]"
         >
-          <option value="original">{LAST_STAR_C_SOURCES.original.label}</option>
-          <option value="compact">{LAST_STAR_C_SOURCES.compact.label}</option>
+          {Object.values(LAST_STAR_C_SOURCES).map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.label}
+            </option>
+          ))}
         </select>
 
         <label htmlFor="c-jump-select" className="sr-only">Jump to C function</label>
         <select
           id="c-jump-select"
-          value={selectedAnchor}
+          value={activeAnchor}
           onChange={(event) => handleJump(event.target.value)}
           className="min-w-0 flex-1 rounded-lg border border-[#2A3E68] bg-[#060A14] px-2.5 py-1.5 font-mono text-xs text-[#E6EEFF] focus-visible:outline-2 focus-visible:outline-[#C8DCFF]"
         >
@@ -75,7 +85,18 @@ export function CodePanel({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-[#8BA3CC]">{source.description}</div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onPlayAnimation && (
+            <a
+              href="#stage"
+              onClick={onPlayAnimation}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#93B8F7]/50 bg-[#172442] px-3 py-1.5 text-xs font-medium text-[#D6E4FF] hover:border-[#C8DCFF] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              {isAnimationPlaying ? 'Playing on Stage' : 'Play on Stage'}
+            </a>
+          )}
+
           <button
             type="button"
             onClick={handleCopy}
