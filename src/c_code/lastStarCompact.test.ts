@@ -18,6 +18,9 @@ test('compact source keeps the seven-scene story and shared frame runner', () =>
   assert.ok(COMPACT_SOURCE.includes('setvisualpage(drawPage)'));
   assert.ok(COMPACT_SOURCE.includes('void playScene(int frames, SceneFrame drawFrame)'));
   assert.ok(COMPACT_SOURCE.includes('void sceneSeven(int frame)'));
+  assert.ok(COMPACT_SOURCE.includes('playScene(240, sceneOne);'));
+  assert.ok(COMPACT_SOURCE.includes('playScene(180, sceneTwo);'));
+  assert.ok(COMPACT_SOURCE.includes('playScene(220, sceneFour);'));
   assert.ok(COMPACT_SOURCE.includes('playScene(120, sceneSeven);'));
   assert.ok(COMPACT_SOURCE.includes('caption("THE END")') || COMPACT_SOURCE.includes('"THE END"'));
   assert.ok(COMPACT_SOURCE.includes('drawAnimals(frame)'));
