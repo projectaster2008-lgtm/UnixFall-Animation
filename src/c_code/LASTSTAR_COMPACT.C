@@ -305,26 +305,26 @@ void drawSky(int frame, int radiant)
 
 void drawMountains(int frame, int radiant)
 {
-    int far[16], near[16], i;
-    far[0] = 0; far[1] = 162;
-    far[2] = 88; far[3] = 106 + wave(frame, 3, 2);
-    far[4] = 170; far[5] = 146;
-    far[6] = 260; far[7] = 112;
-    far[8] = 350; far[9] = 150;
-    far[10] = 455; far[11] = 102 + wave(frame + 13, 2, 2);
-    far[12] = 540; far[13] = 145;
-    far[14] = 639; far[15] = 125;
-    polygon(8, far, BLUE, DARKGRAY);
+    int ridgeFar[16], ridgeNear[16], i;
+    ridgeFar[0] = 0; ridgeFar[1] = 162;
+    ridgeFar[2] = 88; ridgeFar[3] = 106 + wave(frame, 3, 2);
+    ridgeFar[4] = 170; ridgeFar[5] = 146;
+    ridgeFar[6] = 260; ridgeFar[7] = 112;
+    ridgeFar[8] = 350; ridgeFar[9] = 150;
+    ridgeFar[10] = 455; ridgeFar[11] = 102 + wave(frame + 13, 2, 2);
+    ridgeFar[12] = 540; ridgeFar[13] = 145;
+    ridgeFar[14] = 639; ridgeFar[15] = 125;
+    polygon(8, ridgeFar, BLUE, DARKGRAY);
 
-    near[0] = 0; near[1] = 174;
-    near[2] = 130; near[3] = 135;
-    near[4] = 235; near[5] = 166;
-    near[6] = 365; near[7] = 128;
-    near[8] = 480; near[9] = 170;
-    near[10] = 570; near[11] = 133;
-    near[12] = 639; near[13] = 164;
-    near[14] = 639; near[15] = 185;
-    polygon(8, near, radiant ? GREEN : DARKGRAY, BLUE);
+    ridgeNear[0] = 0; ridgeNear[1] = 174;
+    ridgeNear[2] = 130; ridgeNear[3] = 135;
+    ridgeNear[4] = 235; ridgeNear[5] = 166;
+    ridgeNear[6] = 365; ridgeNear[7] = 128;
+    ridgeNear[8] = 480; ridgeNear[9] = 170;
+    ridgeNear[10] = 570; ridgeNear[11] = 133;
+    ridgeNear[12] = 639; ridgeNear[13] = 164;
+    ridgeNear[14] = 639; ridgeNear[15] = 185;
+    polygon(8, ridgeNear, radiant ? GREEN : DARKGRAY, BLUE);
 
     lineColor(88, 106, 112, 126, LIGHTGRAY);
     lineColor(455, 102, 477, 127, LIGHTGRAY);
