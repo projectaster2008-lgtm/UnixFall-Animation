@@ -9,6 +9,8 @@ import { generateFallbackForestPlacementData, generateForestPlacementData } from
 
 interface CinematicSceneProps {
   frameRef: React.MutableRefObject<number>;
+  frame: number;
+  isPlaying: boolean;
 }
 
 class SceneErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
@@ -225,7 +227,7 @@ function Spirit({ nature = false }: { nature?: boolean }) {
   );
 }
 
-function SceneDirector({ frameRef }: CinematicSceneProps) {
+function SceneDirector({ frameRef, frame }: CinematicSceneProps) {
   const boy = useRef<THREE.Group>(null);
   const girl = useRef<THREE.Group>(null);
   const fallingStar = useRef<THREE.Group>(null);
@@ -290,7 +292,7 @@ function SceneDirector({ frameRef }: CinematicSceneProps) {
   );
 }
 
-function ForestWorld({ frameRef, isMobile }: CinematicSceneProps & { isMobile: boolean }) {
+function ForestWorld({ frameRef, frame, isMobile }: CinematicSceneProps & { isMobile: boolean }) {
   return (
     <>
       <color attach="background" args={['#101b19']} />
@@ -314,7 +316,7 @@ function ForestWorld({ frameRef, isMobile }: CinematicSceneProps & { isMobile: b
       <ForestFloor />
       <ForestInstances />
       <Stream />
-      <SceneDirector frameRef={frameRef} />
+      <SceneDirector frameRef={frameRef} frame={frame} isPlaying={isPlaying} />
       <Sparkles count={80} scale={[24, 8, 24]} size={1.6} speed={0.18} color="#c4e8c9" opacity={0.45} />
       <ContactShadows position={[0, -0.1, 0]} opacity={0.42} scale={24} blur={2.8} far={8} resolution={256} />
     </>
@@ -332,7 +334,7 @@ function AdaptivePerformance() {
   );
 }
 
-export function CinematicScene({ frameRef }: CinematicSceneProps) {
+export function CinematicScene({ frameRef, frame, isPlaying }: CinematicSceneProps) {
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
     const query = window.matchMedia('(max-width: 768px)');
@@ -346,6 +348,7 @@ export function CinematicScene({ frameRef }: CinematicSceneProps) {
     <SceneErrorBoundary>
     <div className="absolute inset-0" data-testid="cinematic-3d-stage">
       <Canvas
+        frameloop={isPlaying ? 'always' : 'demand'}
         shadows
         dpr={isMobile ? [1, 1.15] : [1, 1.5]}
         camera={{ position: [0, 4.3, 11.8], fov: 44, near: 0.1, far: 100 }}
@@ -360,7 +363,7 @@ export function CinematicScene({ frameRef }: CinematicSceneProps) {
       >
         <Suspense fallback={null}>
           <AdaptivePerformance />
-          <ForestWorld frameRef={frameRef} isMobile={isMobile} />
+          <ForestWorld frameRef={frameRef} frame={frame} isPlaying={isPlaying} isMobile={isMobile} />
           <EffectComposer enableNormalPass multisampling={0}>
             {!isMobile && <SSAO radius={0.16} intensity={10} />}
             <Bloom intensity={0.42} luminanceThreshold={0.82} luminanceSmoothing={0.24} mipmapBlur />
