@@ -288,20 +288,20 @@ export function BgiStage({
             </div>
 
             {edition !== 'compact' && (
-            <button
-              type="button"
-              onClick={onToggleScanlines}
-              aria-pressed={scanlines}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                scanlines
-                  ? 'border-[#93B8F7]/60 bg-[#93B8F7]/15 text-[#D6E4FF]'
-                  : 'border-[#2A3E68] bg-[#131E38] text-[#8BA3CC] hover:text-[#E6EEFF]'
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-              CRT Scanlines
-         
-            )}   </button>
+              <button
+                type="button"
+                onClick={onToggleScanlines}
+                aria-pressed={scanlines}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  scanlines
+                    ? 'border-[#93B8F7]/60 bg-[#93B8F7]/15 text-[#D6E4FF]'
+                    : 'border-[#2A3E68] bg-[#131E38] text-[#8BA3CC] hover:text-[#E6EEFF]'
+                }`}
+              >
+                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                CRT Scanlines
+              </button>
+            )}
           </div>
         </div>
 
