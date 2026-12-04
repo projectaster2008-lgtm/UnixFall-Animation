@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Sparkles, useTexture } from '@react-three/drei';
 import { Bloom, EffectComposer, SSAO, Vignette } from '@react-three/postprocessing';
@@ -8,6 +9,25 @@ import { generateFallbackForestPlacementData, generateForestPlacementData } from
 
 interface CinematicSceneProps {
   frameRef: React.MutableRefObject<number>;
+}
+
+class SceneErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Keep the rest of the animation studio usable if a remote texture fails.
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <div className="flex h-full items-center justify-center bg-[#101b19] px-6 text-center text-sm text-[#c7d7c8]">The 3D assets could not be loaded. Check the connection and reload Compact.</div>;
+    }
+    return this.props.children;
+  }
 }
 
 const GROUND_TEXTURES = {
@@ -291,6 +311,7 @@ function ForestWorld({ frameRef }: CinematicSceneProps) {
 
 export function CinematicScene({ frameRef }: CinematicSceneProps) {
   return (
+    <SceneErrorBoundary>
     <div className="absolute inset-0" data-testid="cinematic-3d-stage">
       <Canvas
         shadows
@@ -315,5 +336,6 @@ export function CinematicScene({ frameRef }: CinematicSceneProps) {
         </Suspense>
       </Canvas>
     </div>
+    </SceneErrorBoundary>
   );
 }
