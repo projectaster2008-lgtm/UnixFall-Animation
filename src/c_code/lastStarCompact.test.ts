@@ -127,6 +127,12 @@ test('cinematic C world keeps painter order global and arithmetic safe for Turbo
   assert.ok(forestIndex > groundIndex, 'Forest renderer should follow the ground renderer');
   assert.ok(COMPACT_SOURCE.includes('(long)wx * (long)k'), 'Projection must use a wide intermediate');
   assert.ok(COMPACT_SOURCE.includes('(unsigned long)x * 374761393UL'), 'Procedural noise must use defined unsigned wraparound');
+  assert.ok(COMPACT_SOURCE.includes('((long)frame * 300L) / 180L'), 'World travel distance must not overflow a 16-bit Turbo C int');
+});
+
+test('farewell pose reaches toward the fading boy rather than lifting both arms', () => {
+  assert.ok(COMPACT_SOURCE.includes('x - depthUnit(36, unit)'), 'The girl should extend her left arm toward the boy');
+  assert.ok(COMPACT_SOURCE.includes('groundY - depthUnit(22, unit)'), 'The reaching hand should remain in front of her');
 });
 
 test('cinematic C adds depth-aware characters and a textured reflective forest stream', () => {
