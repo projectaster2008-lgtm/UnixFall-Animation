@@ -1,8 +1,9 @@
 import compactSource from './LASTSTAR_COMPACT.C?raw';
 import compressedSource from './LASTMIN.C?raw';
+import enhancedSource from './LASTENH.C?raw';
 import { LAST_STAR_C_FILENAME, LAST_STAR_C_SOURCE } from './lastStarCSource';
 
-export type CSourceId = 'original' | 'compact' | 'compressed';
+export type CSourceId = 'original' | 'compact' | 'compressed' | 'enhanced';
 
 export interface CSourceSection {
   label: string;
@@ -21,14 +22,17 @@ export interface CSourceDefinition {
 export const LAST_STAR_C_SOURCES: Record<CSourceId, CSourceDefinition> = {
   original: {
     id: 'original',
-    label: 'Original / Full Detail',
+    label: 'Combinations / Full Detail',
     filename: LAST_STAR_C_FILENAME,
     source: LAST_STAR_C_SOURCE,
-    description: 'The complete version with detailed scenery and character drawing.',
+    description: 'Maximized Combinations edition with React Three Fiber + Three.js + WASM 3D forest, 3D perspective projection, Bayer dithering, mountain ridges, bark textures, and pond reflections.',
     sections: [
       { label: 'Frame Buffer', anchor: 'void beginFrame(void)' },
       { label: 'BGI Driver', anchor: 'int findBGIPath(char *path)' },
       { label: 'Moonlight Palette', anchor: 'void initMoonlightPalette(void)' },
+      { label: '3D Projection & Dither', anchor: 'int proj3D(float wx, float wy, float wz, int *sx, int *sy, float *scale)' },
+      { label: 'Mountains & Mist', anchor: 'void drawMountainLayer(int localFrame, int radiant)' },
+      { label: 'Pond Reflections', anchor: 'void drawPond(int localFrame, int aliveLevel, int ax1, int ac1, int ax2, int ac2)' },
       { label: 'World Setup', anchor: 'void initWorldData(void)' },
       { label: 'Scene 1', anchor: 'void drawScene1(void)' },
       { label: 'Scene 2', anchor: 'void drawScene2(void)' },
@@ -90,6 +94,29 @@ export const LAST_STAR_C_SOURCES: Record<CSourceId, CSourceDefinition> = {
       { label: 'Girl Spirit', anchor: 'static void drawGirl(int x, int y, int gl, int pose, int lift, int walk, int out)' },
       { label: 'Data Subtitles', anchor: 'static void drawCues(int f, const Cue *c, int n)' },
       { label: 'Shared Scene Runner', anchor: 'static void runScene(int dur, int ms, int skipIn, SceneFn fn)' },
+      { label: 'Scene 1', anchor: 'static void s1(int f, int d)' },
+      { label: 'Scene 2', anchor: 'static void s2(int f, int d)' },
+      { label: 'Scene 3', anchor: 'static void s3(int f, int d)' },
+      { label: 'Scene 4', anchor: 'static void s4(int f, int d)' },
+      { label: 'Scene 5', anchor: 'static void s5(int f, int d)' },
+      { label: 'Scene 6', anchor: 'static void s6(int f, int d)' },
+      { label: 'Final Scene', anchor: 'static void sEnd(int f, int d)' },
+      { label: 'Main', anchor: 'int main(void)' },
+    ],
+  },
+  enhanced: {
+    id: 'enhanced',
+    label: 'Enhanced Compressed / Textured',
+    filename: 'LASTENH.C',
+    source: enhancedSource,
+    description: 'Textured compressed edition adding dithered skies, mountain ridges, bark grain, mist, pond reflections, and 4-phase poses.',
+    sections: [
+      { label: 'Texture & Dither', anchor: 'static void fDith(int l, int t, int r, int b, int c1, int c2, int lv, int step)' },
+      { label: 'Backdrop & Mountains', anchor: 'static void drawBackdrop(int f, int rad, int sn, int sm)' },
+      { label: 'Pond Reflection', anchor: 'static void drawPond(int f, int lvl, int ax1, int ac1, int ax2, int ac2)' },
+      { label: 'Boy Spirit', anchor: 'static void drawBoy(int x, int y, int al, int reach, int walk, int seed)' },
+      { label: 'Girl Spirit', anchor: 'static void drawGirl(int x, int y, int gl, int pose, int lift, int walk, int out, int seed)' },
+      { label: 'Shared Scene Runner', anchor: 'static void runScene(int dur, int ms, int skip, SceneFn fn)' },
       { label: 'Scene 1', anchor: 'static void s1(int f, int d)' },
       { label: 'Scene 2', anchor: 'static void s2(int f, int d)' },
       { label: 'Scene 3', anchor: 'static void s3(int f, int d)' },

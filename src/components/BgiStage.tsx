@@ -1,12 +1,5 @@
 import { useEffect, useRef } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Monitor,
-  Pause,
-  Play,
-  RotateCcw,
-} from 'lucide-react';
+import { Box, ChevronLeft, ChevronRight, Monitor, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   BASE_FPS,
   BGI_HEIGHT,
@@ -21,9 +14,12 @@ import { BgiBuffer } from '../bgi/BgiBuffer';
 import { renderBgiFrame } from '../bgi/renderScenes';
 import { renderCompactBgiFrame } from '../bgi/renderCompactScenes';
 import { renderCompressedBgiFrame } from '../bgi/renderCompressedScenes';
+import { renderEnhancedBgiFrame } from '../bgi/renderEnhancedScenes';
 import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
+import { ThreeForestStage } from './ThreeForestStage';
 
-export type AnimationEdition = 'original' | 'compact' | 'compressed';
+export type AnimationEdition = 'original' | 'compact' | 'compressed' | 'enhanced';
+export type OriginalRenderMode = '3d' | 'bgi';
 
 interface BgiStageProps {
   frame: number;
@@ -40,6 +36,8 @@ interface BgiStageProps {
   frameRef: React.MutableRefObject<number>;
   edition: AnimationEdition;
   onEditionChange: (edition: AnimationEdition) => void;
+  originalRenderMode: OriginalRenderMode;
+  onOriginalRenderModeChange: (mode: OriginalRenderMode) => void;
 }
 
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
@@ -97,12 +95,15 @@ export function BgiStage({
   frameRef,
   edition,
   onEditionChange,
+  originalRenderMode,
+  onOriginalRenderModeChange,
 }: BgiStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bufferRef = useRef<BgiBuffer | null>(null);
   const imageDataRef = useRef<ImageData | null>(null);
   const lastDrawnFrameRef = useRef<number>(-1);
 
+  const isThreeMode = edition === 'original' && originalRenderMode === '3d';
   const totalFrames = getTotalFrames();
   const currentEntry = getTimelineEntryAtFrame(frame);
   const currentSceneIdx = SCENES.findIndex((s) => s.id === currentEntry.scene.id);
@@ -110,6 +111,7 @@ export function BgiStage({
 
   // Draw the current BGI frame cleanly without triggering React re-renders
   useEffect(() => {
+    if (isThreeMode) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -131,6 +133,8 @@ export function BgiStage({
           renderCompactBgiFrame(bufferRef.current, targetFrame);
         } else if (edition === 'compressed') {
           renderCompressedBgiFrame(bufferRef.current, targetFrame);
+        } else if (edition === 'enhanced') {
+          renderEnhancedBgiFrame(bufferRef.current, targetFrame);
         } else {
           renderBgiFrame(bufferRef.current, targetFrame);
         }
@@ -143,66 +147,106 @@ export function BgiStage({
 
     rafId = window.requestAnimationFrame(drawLoop);
     return () => window.cancelAnimationFrame(rafId);
-  }, [frameRef, edition]);
+  }, [frameRef, edition, isThreeMode]);
 
   return (
     <section id="stage" aria-label="BGI animation stage" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs text-[#8BA3CC]">
-          <span className="font-medium">Browser animation</span>
+          <span className="font-medium">{isThreeMode ? '3D WebGL stage' : 'Browser animation'}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono text-[#C8DCFF]">{LAST_STAR_C_SOURCES[edition].filename}</span>
         </div>
-        <div role="group" aria-label="Choose animation edition" className="flex items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
-          <button
-            type="button"
-            aria-pressed={edition === 'original'}
-            onClick={() => onEditionChange('original')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${edition === 'original' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
-          >
-            Original
-          </button>
-          <button
-            type="button"
-            aria-pressed={edition === 'compact'}
-            onClick={() => onEditionChange('compact')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${edition === 'compact' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
-          >
-            Compact
-          </button>
-          <button
-            type="button"
-            aria-pressed={edition === 'compressed'}
-            onClick={() => onEditionChange('compressed')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${edition === 'compressed' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
-          >
-            Compressed
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {edition === 'original' && (
+            <div role="group" aria-label="Combinations viewport mode" className="flex items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
+              <button
+                type="button"
+                aria-pressed={originalRenderMode === '3d'}
+                onClick={() => onOriginalRenderModeChange('3d')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${originalRenderMode === '3d' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+              >
+                <Box className="h-3.5 w-3.5" aria-hidden="true" />
+                3D WebGL
+              </button>
+              <button
+                type="button"
+                aria-pressed={originalRenderMode === 'bgi'}
+                onClick={() => onOriginalRenderModeChange('bgi')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${originalRenderMode === 'bgi' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+              >
+                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                2D BGI
+              </button>
+            </div>
+          )}
+          <div role="group" aria-label="Choose animation edition" className="flex flex-wrap items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
+            <button
+              type="button"
+              aria-pressed={edition === 'original'}
+              onClick={() => onEditionChange('original')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${edition === 'original' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+            >
+              Combinations
+            </button>
+            <button
+              type="button"
+              aria-pressed={edition === 'compact'}
+              onClick={() => onEditionChange('compact')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${edition === 'compact' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+            >
+              Compact
+            </button>
+            <button
+              type="button"
+              aria-pressed={edition === 'compressed'}
+              onClick={() => onEditionChange('compressed')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${edition === 'compressed' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+            >
+              Compressed
+            </button>
+            <button
+              type="button"
+              aria-pressed={edition === 'enhanced'}
+              onClick={() => onEditionChange('enhanced')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${edition === 'enhanced' ? 'bg-[#223458] text-[#D6E4FF]' : 'text-[#8BA3CC] hover:text-[#E6EEFF]'}`}
+            >
+              Enhanced
+            </button>
+          </div>
         </div>
       </div>
-      {/* 640x480 Moonlight Display Frame */}
+      {/* 640x480 Moonlight Display Frame / 3D WebGL Stage */}
       <div className="relative overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
-        <canvas
-          ref={canvasRef}
-          width={BGI_WIDTH}
-          height={BGI_HEIGHT}
-          data-testid="bgi-canvas"
-          data-edition={edition}
-          className="bgi-canvas block w-full aspect-[4/3] bg-black"
-        />
+        {isThreeMode ? (
+          <ThreeForestStage
+            frame={frame}
+            frameRef={frameRef}
+            onSwitchToBgi={() => onOriginalRenderModeChange('bgi')}
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            width={BGI_WIDTH}
+            height={BGI_HEIGHT}
+            data-testid="bgi-canvas"
+            data-edition={edition}
+            className="bgi-canvas block w-full aspect-[4/3] bg-black"
+          />
+        )}
         {!isPlaying && frame === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/35">
             <button
               type="button"
               onClick={onTogglePlay}
-              className="inline-flex items-center gap-2.5 rounded-xl border border-[#93B8F7]/50 bg-[#0D1426]/90 px-5 py-3 text-sm font-semibold text-[#E6EEFF] shadow-[0_0_24px_rgba(124,166,232,0.22)] hover:border-[#C8DCFF] hover:bg-[#172442] transition-colors cursor-pointer"
+              className="pointer-events-auto inline-flex items-center gap-2.5 rounded-xl border border-[#93B8F7]/50 bg-[#0D1426]/92 px-5 py-3 text-sm font-semibold text-[#E6EEFF] shadow-[0_0_24px_rgba(124,166,232,0.22)] hover:border-[#C8DCFF] hover:bg-[#172442] transition-colors cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current text-[#C8DCFF]" aria-hidden="true" />
               Play Animation
             </button>
           </div>
         )}
-        {scanlines && (
+        {!isThreeMode && scanlines && (
           <div
             aria-hidden="true"
             className="crt-scanlines pointer-events-none absolute inset-0 opacity-55"
@@ -285,19 +329,21 @@ export function BgiStage({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleScanlines}
-              aria-pressed={scanlines}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                scanlines
-                  ? 'border-[#93B8F7]/60 bg-[#93B8F7]/15 text-[#D6E4FF]'
-                  : 'border-[#2A3E68] bg-[#131E38] text-[#8BA3CC] hover:text-[#E6EEFF]'
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-              CRT Scanlines
-            </button>
+            {!isThreeMode && (
+              <button
+                type="button"
+                onClick={onToggleScanlines}
+                aria-pressed={scanlines}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  scanlines
+                    ? 'border-[#93B8F7]/60 bg-[#93B8F7]/15 text-[#D6E4FF]'
+                    : 'border-[#2A3E68] bg-[#131E38] text-[#8BA3CC] hover:text-[#E6EEFF]'
+                }`}
+              >
+                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                CRT Scanlines
+              </button>
+            )}
           </div>
         </div>
 

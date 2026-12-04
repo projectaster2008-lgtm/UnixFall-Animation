@@ -4,10 +4,11 @@ export function DosboxGuidePanel() {
       <div className="rounded-lg border border-[#1E2D4D] bg-[#0A1020] p-4">
         <h2 className="text-sm font-semibold text-[#E6EEFF]">1. Download &amp; Open a C Source</h2>
         <p className="mt-1.5 text-xs text-[#8BA3CC]">
-          The source viewer includes three separate files: <span className="font-mono text-[#E6EEFF]">LASTSTAR.C</span> for
-          the original full-detail edition, <span className="font-mono text-[#E6EEFF]">LASTSTAR_COMPACT.C</span> for
-          the simplified edition, and <span className="font-mono text-[#E6EEFF]">LASTMIN.C</span> for the compressed
-          reusable copy that preserves the Original output. Choose one in the C Source tab, download it, and place it in
+          The source viewer includes four separate files: <span className="font-mono text-[#E6EEFF]">LASTSTAR.C</span> for
+          the Combinations full-detail edition, <span className="font-mono text-[#E6EEFF]">LASTSTAR_COMPACT.C</span> for
+          the simplified edition, <span className="font-mono text-[#E6EEFF]">LASTMIN.C</span> for the compressed
+          reusable copy, and <span className="font-mono text-[#E6EEFF]">LASTENH.C</span> for the enhanced textured
+          compressed edition. Choose one in the C Source tab, download it, and place it in
           your Turbo C folder (for example <span className="font-mono">C:\TC\BIN</span>).
         </p>
         <pre className="mt-2.5 overflow-x-auto rounded-md border border-[#1E2D4D] bg-[#050811] p-2.5 font-mono text-xs text-[#A4DCF8]">
@@ -37,7 +38,7 @@ TC.EXE
       <div className="rounded-lg border border-[#1E2D4D] bg-[#0A1020] p-4">
         <h2 className="text-sm font-semibold text-[#E6EEFF]">3. EGAVGA.BGI &amp; VGA Mode</h2>
         <p className="mt-1.5 text-xs text-[#8BA3CC]">
-          All three versions search common BGI folders for <span className="font-mono">EGAVGA.BGI</span>,
+          All four versions search common BGI folders for <span className="font-mono">EGAVGA.BGI</span>,
           then initialize <span className="font-mono">VGA / VGAMED (640x350)</span> with two
           video pages for page-flipped drawing.
         </p>

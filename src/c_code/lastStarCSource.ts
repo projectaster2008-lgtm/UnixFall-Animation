@@ -2,10 +2,14 @@ export const LAST_STAR_C_FILENAME = 'LASTSTAR.C';
 
 export const LAST_STAR_C_SOURCE = String.raw`/* ==========================================================================
  * THE LAST STAR - DosBox / Borland Turbo C 3.0 BGI Graphics Animation
+ * Extended Art Direction & 3D Perspective Edition
+ *
  * Mode: VGAMED (640 x 350, 16 colors, 2 video pages)
  * Rendering: page-flipped double buffering with a melancholy moonlight
- * color palette. The 640 x 480 logical composition is proportionally fitted
- * inside a centered 4:3 viewport.
+ * color palette, 3D perspective starfield and meteor projection, Bayer 4x4
+ * atmospheric dithering, layered mountain silhouettes, bark-textured
+ * multi-canopy trees, moonlit pond reflections, 4-phase character motion,
+ * and continuous star-to-spirit metamorphosis.
  *
  * Compile & Run in DOSBox (Turbo C++ 3.0):
  *   1. Ensure Graphics Library is enabled:
@@ -23,16 +27,29 @@ export const LAST_STAR_C_SOURCE = String.raw`/* ================================
 #include <stdio.h>
 #include <string.h>
 
+#ifndef SLASH_FILL
+#define SLASH_FILL 4
+#endif
+#ifndef WIDE_DOT_FILL
+#define WIDE_DOT_FILL 10
+#endif
+#ifndef CLOSE_DOT_FILL
+#define CLOSE_DOT_FILL 11
+#endif
+
 #define SCREEN_W 640
 #define SCREEN_H 480
 #define GROUND_Y 360
-#define STAR_COUNT 84
+#define STAR_COUNT 112
 #define FRAME_DELAY(ms) ((ms) * 2) /* 0.5x default playback pace */
 
 typedef struct {
     int x;
     int y;
     int cosmicY;
+    float wx;
+    float wy;
+    float wz;
     int appearFrame;
     int dieFrame;
     int bright;
@@ -45,9 +62,26 @@ typedef struct {
     int lean;
 } Tree;
 
+typedef struct {
+    float cx;
+    float cy;
+    float cz;
+    float focal;
+    int horizonY;
+} Cam3D;
+
 static Star gStars[STAR_COUNT];
 static Tree gTrees[10];
+static Cam3D gCam;
 static int gQuit = 0;
+static int gFrameSeed = 0;
+
+static const int gBayer4x4[16] = {
+     0,  8,  2, 10,
+    12,  4, 14,  6,
+     3, 11,  1,  9,
+    15,  7, 13,  5
+};
 
 #define VIEW_LEFT   86
 #define VIEW_TOP     0
@@ -154,9 +188,15 @@ void initMoonlightPalette(void);
 void initWorldData(void);
 int  findBGIPath(char *path);
 int  checkInput(void);
+int  proj3D(float wx, float wy, float wz, int *sx, int *sy, float *scale);
+void drawBayerRect(int left, int top, int right, int bottom, int c1, int c2, int level, int step);
 void drawStarCross(int x, int y, int r, int col);
+void drawMountainLayer(int localFrame, int radiant);
+void drawDriftingMist(int localFrame, int radiant);
 void drawMoonlightSky(int localFrame, int radiant);
+void drawPond(int localFrame, int aliveLevel, int ax1, int ac1, int ax2, int ac2);
 void drawGround(int aliveLevel);
+void drawGroundReflect(int aliveLevel, int localFrame, int ax1, int ac1, int ax2, int ac2);
 void drawDeadOrAliveTree(Tree t, int lifePhase);
 void drawFlower(int x, int y, int bloom, int petalColor);
 void drawGrassTuft(int x, int y, int growth, int col);
@@ -169,6 +209,7 @@ void drawGirlSpirit(int x, int y, int glowLevel, int pose, int levitate, int wal
 void drawText(int x, int y, const char *text);
 void drawSubtitles(const char *label, const char *line1, const char *line2, int labelColor);
 void drawSceneTransition(int localFrame, int totalFrames, int skipIntro);
+void drawSceneTransitionEx(int localFrame, int totalFrames, int skipIntro, int skipOutro);
 void drawScene1(void);
 void drawScene2(void);
 void drawScene3(void);
@@ -247,11 +288,20 @@ void initWorldData(void) {
     static int treeHeights[10]   = { 148, 184, 132, 164, 168, 140, 186, 150, 108, 118 };
     int i;
 
+    gCam.cx = 0.0f;
+    gCam.cy = -36.0f;
+    gCam.cz = 0.0f;
+    gCam.focal = 280.0f;
+    gCam.horizonY = 178;
+
     srand(1993);
     for (i = 0; i < STAR_COUNT; i++) {
         gStars[i].x = 18 + (rand() % 604);
         gStars[i].y = 18 + (rand() % 210);
-        gStars[i].cosmicY = 36 + (rand() % 334);
+        gStars[i].cosmicY = 36 + (rand() % 310);
+        gStars[i].wx = (float)(-420 + (rand() % 840));
+        gStars[i].wy = (float)(-230 + (rand() % 330));
+        gStars[i].wz = (float)(160 + (rand() % 680));
         gStars[i].appearFrame = 22 + ((i * 7) % 48);
         gStars[i].dieFrame = 86 + ((i * 13) % 66);
         gStars[i].bright = (i % 3 == 0);
@@ -260,6 +310,9 @@ void initWorldData(void) {
     gStars[0].x = 320;
     gStars[0].y = 148;
     gStars[0].cosmicY = 148;
+    gStars[0].wx = 0.0f;
+    gStars[0].wy = -24.0f;
+    gStars[0].wz = 360.0f;
     gStars[0].appearFrame = 24;
     gStars[0].dieFrame = 9999;
 
@@ -268,6 +321,38 @@ void initWorldData(void) {
         gTrees[i].y = GROUND_Y;
         gTrees[i].height = treeHeights[i];
         gTrees[i].lean = (i % 2 == 0) ? -10 : 12;
+    }
+}
+
+/* Perspective 3D projection: maps (wx, wy, wz) relative to gCam onto screen (sx, sy) */
+int proj3D(float wx, float wy, float wz, int *sx, int *sy, float *scale) {
+    float dz;
+    float s;
+
+    dz = wz - gCam.cz;
+    if (dz < 24.0f) return 0;
+
+    s = gCam.focal / dz;
+    *sx = 320 + (int)((wx - gCam.cx) * s);
+    *sy = gCam.horizonY + (int)((wy - gCam.cy) * s);
+    *scale = s;
+    return (*sx >= 2 && *sx < SCREEN_W - 2 && *sy >= 2 && *sy < SCREEN_H - 2);
+}
+
+void drawBayerRect(int left, int top, int right, int bottom, int c1, int c2, int level, int step) {
+    int x, y, idx, col;
+
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right >= SCREEN_W) right = SCREEN_W - 1;
+    if (bottom >= SCREEN_H) bottom = SCREEN_H - 1;
+
+    for (y = top; y <= bottom; y += step) {
+        for (x = left; x <= right; x += step) {
+            idx = ((y & 3) << 2) + (x & 3);
+            col = (gBayer4x4[idx] < level) ? c1 : c2;
+            putpixel(x, y, col);
+        }
     }
 }
 
@@ -293,18 +378,74 @@ void drawStarCross(int x, int y, int r, int col) {
     line(x, y - r, x, y + r);
 }
 
+void drawMountainLayer(int localFrame, int radiant) {
+    static const int mtnFar[18] = {
+        0, GROUND_Y, 54, 248, 132, 294, 218, 224, 308, 286,
+        396, 232, 492, 282, 578, 244, 639, GROUND_Y
+    };
+    static const int mtnMid[14] = {
+        0, GROUND_Y, 108, 284, 206, 316, 308, 262, 418, 310, 524, 272, 639, GROUND_Y
+    };
+    int ridgeCol, i, px, py;
+    float pScale;
+    (void)localFrame;
+
+    ridgeCol = radiant ? LIGHTBLUE : DARKGRAY;
+    setcolor(DARKGRAY);
+    setfillstyle(SOLID_FILL, BLACK);
+    fillpoly(9, mtnFar);
+    setfillstyle(CLOSE_DOT_FILL, BLUE);
+    fillpoly(9, mtnFar);
+
+    setcolor(radiant ? CYAN : DARKGRAY);
+    setfillstyle(SOLID_FILL, BLACK);
+    fillpoly(7, mtnMid);
+    setfillstyle(SLASH_FILL, BLUE);
+    fillpoly(7, mtnMid);
+
+    /* Moonlight rim highlights along distant 3D ridge crests */
+    setcolor(ridgeCol);
+    for (i = 1; i < 8; i++) {
+        line(mtnFar[i * 2 - 2], mtnFar[i * 2 - 1], mtnFar[i * 2], mtnFar[i * 2 + 1]);
+    }
+    for (i = 0; i < 5; i++) {
+        if (proj3D((float)(-320 + i * 165), 112.0f, 520.0f, &px, &py, &pScale)) {
+            if (py > 220 && py < GROUND_Y - 12) {
+                putpixel(px, py, radiant ? LIGHTCYAN : DARKGRAY);
+            }
+        }
+    }
+}
+
+void drawDriftingMist(int localFrame, int radiant) {
+    int i, mx, my, mw, col;
+    col = radiant ? CYAN : DARKGRAY;
+    for (i = 0; i < 7; i++) {
+        mx = ((i * 96 + localFrame * ((i & 1) ? 1 : 2)) % 680) - 40;
+        my = GROUND_Y - 40 + (i % 3) * 14 + (int)(sin((localFrame + i * 9) * 0.08) * 2);
+        mw = 62 + (i % 3) * 20;
+        drawBayerRect(mx, my, mx + mw, my + 2, col, BLUE, 7, 2);
+    }
+}
+
 void drawMoonlightSky(int localFrame, int radiant) {
-    int mx, my, pulse, i, lx, ly, ay, offset;
+    int mx, my, pulse, i, ay, offset;
     mx = 548;
     my = 66;
     pulse = ((localFrame % 18) < 9) ? 0 : 1;
 
+    /* Dithered indigo-to-twilight atmospheric bands kept below y=108 */
+    setfillstyle(WIDE_DOT_FILL, BLUE);
+    bar(0, 108, SCREEN_W - 1, 214);
+    setfillstyle(CLOSE_DOT_FILL, radiant ? DARKGRAY : BLUE);
+    bar(0, 215, SCREEN_W - 1, GROUND_Y);
+
     setcolor(radiant ? LIGHTBLUE : BLUE);
-    circle(mx, my, 40 + pulse);
+    circle(mx, my, 42 + pulse);
     setcolor(radiant ? LIGHTCYAN : DARKGRAY);
-    circle(mx, my, 29);
+    circle(mx, my, 31);
     setcolor(LIGHTBLUE);
-    circle(mx, my, 21);
+    circle(mx, my, 22);
 
     setcolor(LIGHTCYAN);
     setfillstyle(SOLID_FILL, WHITE);
@@ -319,19 +460,54 @@ void drawMoonlightSky(int localFrame, int radiant) {
             ay = 46 + i * 16;
             offset = (int)(sin((localFrame + i * 14) * 0.08) * 18);
             setcolor((i % 2 == 0) ? BLUE : CYAN);
-            arc(220 + i * 55 + offset, ay + 90, 55, 125, 115);
+            arc(220 + i * 55 + offset, ay + 90, 55, 125, 118);
+            setcolor(LIGHTBLUE);
+            arc(220 + i * 55 + offset, ay + 94, 62, 118, 112);
         }
     }
 
-    setcolor(radiant ? CYAN : BLUE);
-    for (i = 0; i < 6; i++) {
-        lx = 36 + i * 102 + ((localFrame >> 2) % 16);
-        ly = GROUND_Y - 24 - (i % 3) * 14;
-        line(lx, ly, lx + 42, ly);
+    drawMountainLayer(localFrame, radiant);
+    drawDriftingMist(localFrame, radiant);
+}
+
+void drawPond(int localFrame, int aliveLevel, int ax1, int ac1, int ax2, int ac2) {
+    int y, dy, hw, sh, w, lx, rx, spx;
+
+    setcolor(aliveLevel >= 2 ? LIGHTBLUE : CYAN);
+    setfillstyle(SOLID_FILL, aliveLevel > 0 ? BLUE : BLACK);
+    fillellipse(320, GROUND_Y + 11, 210, 9);
+
+    for (y = GROUND_Y + 5; y <= GROUND_Y + 17; y += 2) {
+        dy = y - (GROUND_Y + 11);
+        hw = 202 - dy * dy * 3;
+        if (hw < 24) continue;
+        sh = (int)(sin(localFrame * 0.16 + y * 0.7) * 4);
+        w = 8 + (y - GROUND_Y) / 2;
+        lx = 468 + sh - w;
+        rx = 468 + sh + w;
+        if (lx >= 320 - hw && rx <= 320 + hw) {
+            setcolor((y % 4 == 1) ? LIGHTCYAN : LIGHTBLUE);
+            line(lx, y, rx, y);
+        }
+        if (aliveLevel >= 1 && hw > 40) {
+            spx = 140 + ((y * 37 + localFrame * 3) % (hw * 2 - 50));
+            if (spx > 320 - hw && spx + 18 < 320 + hw) {
+                setcolor((y % 6 == 0) ? YELLOW : LIGHTBLUE);
+                line(spx, y, spx + 12 + (y & 3) * 2, y);
+            }
+        }
+        if (ac1 > 0 && ax1 > 320 - hw + 18 && ax1 < 320 + hw - 18) {
+            setcolor(ac1);
+            line(ax1 + sh - 10, y, ax1 + sh + 10, y);
+        }
+        if (ac2 > 0 && ax2 > 320 - hw + 18 && ax2 < 320 + hw - 18) {
+            setcolor(ac2);
+            line(ax2 - sh - 10, y, ax2 - sh + 10, y);
+        }
     }
 }
 
-void drawGround(int aliveLevel) {
+void drawGroundReflect(int aliveLevel, int localFrame, int ax1, int ac1, int ax2, int ac2) {
     int fillCol;
     int lineCol;
     int x;
@@ -350,6 +526,15 @@ void drawGround(int aliveLevel) {
     setfillstyle(SOLID_FILL, fillCol);
     bar(0, GROUND_Y + 2, SCREEN_W - 1, SCREEN_H - 1);
 
+    if (aliveLevel > 0) {
+        drawBayerRect(0, GROUND_Y + 3, 108, GROUND_Y + 19,
+                      aliveLevel >= 2 ? LIGHTGREEN : CYAN, GREEN, 3, 3);
+        drawBayerRect(532, GROUND_Y + 3, SCREEN_W - 1, GROUND_Y + 19,
+                      aliveLevel >= 2 ? LIGHTGREEN : CYAN, GREEN, 3, 3);
+        drawBayerRect(0, GROUND_Y + 100, SCREEN_W - 1, SCREEN_H - 1,
+                      aliveLevel >= 2 ? LIGHTGREEN : CYAN, GREEN, 3, 3);
+    }
+
     setcolor(lineCol);
     line(0, GROUND_Y, SCREEN_W - 1, GROUND_Y);
     arc(165, GROUND_Y + 200, 68, 112, 214);
@@ -365,58 +550,79 @@ void drawGround(int aliveLevel) {
         }
     } else {
         setcolor(LIGHTGREEN);
-        for (x = 14; x < 626; x += 32) {
-            line(x, GROUND_Y + 10, x + 10, GROUND_Y + 10);
-            if (aliveLevel >= 2 && (x % 64) == 14) {
-                putpixel(x + 18, GROUND_Y + 18, LIGHTCYAN);
+        for (x = 14; x < 626; x += 28) {
+            line(x, GROUND_Y + 24, x + 8, GROUND_Y + 24);
+            if (aliveLevel >= 2 && (x % 56) == 14) {
+                putpixel(x + 16, GROUND_Y + 31, LIGHTCYAN);
             }
         }
     }
+
+    drawPond(localFrame, aliveLevel, ax1, ac1, ax2, ac2);
+}
+
+void drawGround(int aliveLevel) {
+    drawGroundReflect(aliveLevel, gFrameSeed, 0, 0, 0, 0);
 }
 
 void drawDeadOrAliveTree(Tree t, int lifePhase) {
     int topY;
     int branchY;
-    int trunkPts[8];
+    int trunkPts[12];
     int trunkFill;
     int trunkEdge;
     int branchCol;
     int leafCol;
+    int sway;
 
     topY = t.y - t.height;
     branchY = t.y - (t.height * 2) / 3;
     trunkFill = (lifePhase > 0) ? BROWN : DARKGRAY;
     trunkEdge = (lifePhase > 0) ? LIGHTGRAY : DARKGRAY;
     branchCol = (lifePhase > 0) ? BROWN : DARKGRAY;
+    sway = (int)(sin((gFrameSeed + t.x) * 0.05) * 2);
 
-    trunkPts[0] = t.x - 7; trunkPts[1] = t.y;
-    trunkPts[2] = t.x - 3; trunkPts[3] = topY + 28;
-    trunkPts[4] = t.x + 3; trunkPts[5] = topY + 28;
-    trunkPts[6] = t.x + 7; trunkPts[7] = t.y;
+    /* Flared root base + tapered bark trunk */
+    trunkPts[0]  = t.x - 10; trunkPts[1]  = t.y;
+    trunkPts[2]  = t.x - 7;  trunkPts[3]  = t.y - 12;
+    trunkPts[4]  = t.x - 3;  trunkPts[5]  = topY + 26;
+    trunkPts[6]  = t.x + 3;  trunkPts[7]  = topY + 26;
+    trunkPts[8]  = t.x + 7;  trunkPts[9]  = t.y - 12;
+    trunkPts[10] = t.x + 10; trunkPts[11] = t.y;
     setcolor(trunkEdge);
     setfillstyle(SOLID_FILL, trunkFill);
-    fillpoly(4, trunkPts);
+    fillpoly(6, trunkPts);
+
+    /* Procedural bark fissures and moonlit edge grain */
+    setcolor(DARKGRAY);
+    line(t.x - 4, t.y - 4, t.x - 1, topY + 34);
+    line(t.x - 1, t.y - t.height / 2, t.x + 2, t.y - t.height / 2 + 8);
+    setcolor(lifePhase > 0 ? LIGHTGRAY : BLUE);
+    line(t.x + 2, t.y - 6, t.x + 1, topY + 40);
 
     setcolor(branchCol);
-    line(t.x, branchY, t.x - 28 + t.lean, branchY - 26);
-    line(t.x, branchY - 10, t.x + 28 + t.lean, branchY - 34);
-    line(t.x, topY + 34, t.x - 18, topY + 12);
-    line(t.x, topY + 34, t.x + 20, topY + 14);
+    line(t.x, branchY, t.x - 30 + t.lean, branchY - 28);
+    line(t.x, branchY - 10, t.x + 30 + t.lean, branchY - 36);
+    line(t.x, topY + 34, t.x - 19, topY + 11);
+    line(t.x, topY + 34, t.x + 21, topY + 13);
 
     if (lifePhase >= 1) {
         leafCol = (lifePhase >= 2) ? LIGHTGREEN : GREEN;
         setcolor(CYAN);
         setfillstyle(SOLID_FILL, GREEN);
-        fillellipse(t.x - 22, topY + 30, 22, 17);
-        fillellipse(t.x + 22, topY + 28, 22, 17);
+        fillellipse(t.x - 24 + sway, topY + 31, 22, 16);
+        fillellipse(t.x + 24 + sway, topY + 29, 22, 16);
         setcolor(LIGHTCYAN);
         setfillstyle(SOLID_FILL, leafCol);
-        fillellipse(t.x, topY + 18, 30, 22);
+        fillellipse(t.x + sway, topY + 16, 30, 22);
+        setcolor(lifePhase >= 2 ? LIGHTGREEN : GREEN);
+        setfillstyle(CLOSE_DOT_FILL, lifePhase >= 2 ? YELLOW : LIGHTGREEN);
+        fillellipse(t.x + sway, topY + 14, 22, 15);
     }
     if (lifePhase >= 2) {
-        drawStarCross(t.x - 14, topY + 22, 2, YELLOW);
-        putpixel(t.x + 14, topY + 18, LIGHTCYAN);
-        putpixel(t.x + 2, topY + 9, WHITE);
+        drawStarCross(t.x - 14 + sway, topY + 22, 2, YELLOW);
+        putpixel(t.x + 14 + sway, topY + 18, LIGHTCYAN);
+        putpixel(t.x + 2 + sway, topY + 8, WHITE);
     }
 }
 
@@ -443,11 +649,13 @@ void drawFlower(int x, int y, int bloom, int petalColor) {
 }
 
 void drawGrassTuft(int x, int y, int growth, int col) {
+    int sw;
     if (growth <= 0) return;
+    sw = (int)(sin((gFrameSeed + x) * 0.1) * 2);
     setcolor(col);
-    line(x, y, x - 4, y - growth);
-    line(x, y, x, y - growth - 3);
-    line(x, y, x + 4, y - growth);
+    line(x, y, x - 4 + sw, y - growth);
+    line(x, y, x + sw / 2, y - growth - 3);
+    line(x, y, x + 4 + sw, y - growth);
 }
 
 void drawButterfly(int x, int y, int wingUp, int col) {
@@ -530,22 +738,20 @@ void drawDeer(int x, int y, int headBob) {
 }
 
 void drawBoySpirit(int x, int y, int alphaLevel, int reachRight, int walkStep, int frameSeed) {
-    int coreCol;
-    int cloakCol;
-    int edgeCol;
-    int legOffset;
-    int by;
-    int orbX;
-    int orbY;
-    int cloakPts[14];
-    int hairPts[10];
+    static const int lx[4]  = { -5, 0, 5, 0 };
+    static const int bob[4] = { 0, 2, 0, 1 };
+    int coreCol, cloakCol, edgeCol, ph, legOffset, by, sway, blink, orbX, orbY;
+    int cloakPts[14], hairPts[10];
 
     if (alphaLevel <= 0) return;
     coreCol = (alphaLevel >= 3) ? WHITE : (alphaLevel == 2 ? LIGHTCYAN : LIGHTGRAY);
     cloakCol = (alphaLevel >= 3) ? LIGHTCYAN : (alphaLevel == 2 ? LIGHTBLUE : BLUE);
     edgeCol = (alphaLevel >= 3) ? WHITE : (alphaLevel == 2 ? LIGHTCYAN : LIGHTBLUE);
-    legOffset = (walkStep % 2 == 0) ? 4 : -4;
-    by = y + ((walkStep % 2 == 0) ? 0 : -1);
+    ph = walkStep & 3;
+    legOffset = lx[ph];
+    by = y - bob[ph];
+    sway = (int)(sin(frameSeed * 0.14) * 3);
+    blink = (frameSeed % 72) > 68;
 
     if (alphaLevel >= 2) {
         setcolor(cloakCol);
@@ -564,13 +770,13 @@ void drawBoySpirit(int x, int y, int alphaLevel, int reachRight, int walkStep, i
         arc(x, by - 30, 200, 335, 22);
     }
 
-    cloakPts[0]  = x - 6;  cloakPts[1]  = by - 34;
-    cloakPts[2]  = x + 6;  cloakPts[3]  = by - 34;
-    cloakPts[4]  = x + 13; cloakPts[5]  = by - 7;
-    cloakPts[6]  = x + 5;  cloakPts[7]  = by - 10;
-    cloakPts[8]  = x;      cloakPts[9]  = by - 6;
-    cloakPts[10] = x - 5;  cloakPts[11] = by - 10;
-    cloakPts[12] = x - 13; cloakPts[13] = by - 7;
+    cloakPts[0]  = x - 6;        cloakPts[1]  = by - 34;
+    cloakPts[2]  = x + 6;        cloakPts[3]  = by - 34;
+    cloakPts[4]  = x + 13 + sway; cloakPts[5] = by - 7;
+    cloakPts[6]  = x + 5;        cloakPts[7]  = by - 10;
+    cloakPts[8]  = x;            cloakPts[9]  = by - 6;
+    cloakPts[10] = x - 5;        cloakPts[11] = by - 10;
+    cloakPts[12] = x - 13 + sway; cloakPts[13] = by - 7;
     setcolor(edgeCol);
     setfillstyle(SOLID_FILL, cloakCol);
     fillpoly(7, cloakPts);
@@ -591,39 +797,35 @@ void drawBoySpirit(int x, int y, int alphaLevel, int reachRight, int walkStep, i
     setfillstyle(SOLID_FILL, LIGHTBLUE);
     fillpoly(5, hairPts);
 
-    putpixel(x - 3, by - 43, BLUE);
-    putpixel(x + 3, by - 43, BLUE);
+    if (!blink) {
+        putpixel(x - 3, by - 43, BLUE);
+        putpixel(x + 3, by - 43, BLUE);
+    }
 
     setcolor(coreCol);
-    line(x - 8, by - 30, x - 16, by - 19);
+    line(x - 8, by - 30, x - 16 - sway / 2, by - 19);
     if (reachRight) {
         line(x + 8, by - 30, x + 29, by - 34);
-        drawStarCross(x + 31, by - 34, 2, YELLOW);
+        drawStarCross(x + 31, by - 34, 3, YELLOW);
     } else {
-        line(x + 8, by - 30, x + 16, by - 19);
+        line(x + 8, by - 30, x + 16 + sway / 2, by - 19);
     }
 }
 
 /* pose: 0 = standing, 1 = lookingUp, 2 = lying */
 void drawGirlSpirit(int x, int y, int glowLevel, int pose, int levitate, int walkStep, int outstretched) {
-    int skinCol;
-    int hairCol;
-    int auraCol;
-    int yPos;
-    int legOffset;
-    int headY;
-    int starX;
-    int starY;
-    int lieGownPts[10];
-    int lieHairPts[8];
-    int hairPts[10];
-    int gownPts[14];
+    static const int lx[4]  = { -4, 0, 4, 0 };
+    static const int bob[4] = { 0, 2, 0, 1 };
+    int skinCol, hairCol, auraCol, yPos, ph, legOffset, headY, starX, starY, sway, rayI, rayLen;
+    int lieGownPts[10], lieHairPts[8], hairPts[10], gownPts[14];
 
-    yPos = y - levitate;
+    ph = walkStep & 3;
+    yPos = y - levitate - (pose == 0 ? bob[ph] : 0);
     skinCol = (glowLevel >= 2) ? WHITE : LIGHTGRAY;
     hairCol = (glowLevel >= 2) ? LIGHTGREEN : GREEN;
     auraCol = (glowLevel >= 2) ? LIGHTCYAN : CYAN;
-    legOffset = (walkStep % 2 == 0) ? 3 : -3;
+    legOffset = lx[ph];
+    sway = (int)(sin(gFrameSeed * 0.14) * 3);
 
     if (pose == 2) {
         if (glowLevel >= 2) {
@@ -684,22 +886,22 @@ void drawGirlSpirit(int x, int y, int glowLevel, int pose, int levitate, int wal
         circle(x, yPos - 28, 44);
     }
 
-    hairPts[0] = x - 11; hairPts[1] = yPos - 22;
-    hairPts[2] = x - 9;  hairPts[3] = yPos - 44;
-    hairPts[4] = x;      hairPts[5] = yPos - 50;
-    hairPts[6] = x + 9;  hairPts[7] = yPos - 44;
-    hairPts[8] = x + 11; hairPts[9] = yPos - 22;
+    hairPts[0] = x - 11 + sway; hairPts[1] = yPos - 22;
+    hairPts[2] = x - 9;         hairPts[3] = yPos - 44;
+    hairPts[4] = x;             hairPts[5] = yPos - 50;
+    hairPts[6] = x + 9;         hairPts[7] = yPos - 44;
+    hairPts[8] = x + 11 + sway; hairPts[9] = yPos - 22;
     setcolor(LIGHTGREEN);
     setfillstyle(SOLID_FILL, hairCol);
     fillpoly(5, hairPts);
 
-    gownPts[0]  = x - 6;  gownPts[1]  = yPos - 33;
-    gownPts[2]  = x + 6;  gownPts[3]  = yPos - 33;
-    gownPts[4]  = x + 14; gownPts[5]  = yPos - 5;
-    gownPts[6]  = x + 5;  gownPts[7]  = yPos - 7;
-    gownPts[8]  = x;      gownPts[9]  = yPos - 4;
-    gownPts[10] = x - 5;  gownPts[11] = yPos - 7;
-    gownPts[12] = x - 14; gownPts[13] = yPos - 5;
+    gownPts[0]  = x - 6;        gownPts[1]  = yPos - 33;
+    gownPts[2]  = x + 6;        gownPts[3]  = yPos - 33;
+    gownPts[4]  = x + 14 + sway; gownPts[5] = yPos - 5;
+    gownPts[6]  = x + 5;        gownPts[7]  = yPos - 7;
+    gownPts[8]  = x;            gownPts[9]  = yPos - 4;
+    gownPts[10] = x - 5;        gownPts[11] = yPos - 7;
+    gownPts[12] = x - 14 + sway; gownPts[13] = yPos - 5;
     setcolor(LIGHTGREEN);
     setfillstyle(SOLID_FILL, GREEN);
     fillpoly(7, gownPts);
@@ -732,10 +934,18 @@ void drawGirlSpirit(int x, int y, int glowLevel, int pose, int levitate, int wal
         starX = x - 31;
         starY = yPos - 56;
         setcolor(GREEN);
+        circle(starX, starY, 10 + (gFrameSeed % 5));
         circle(starX, starY, 7);
         setcolor(LIGHTGREEN);
         circle(starX, starY, 4);
         drawStarCross(starX, starY, 4, LIGHTGREEN);
+        for (rayI = 0; rayI < 8; rayI++) {
+            rayLen = (rayI & 1) ? 7 : 12 + (gFrameSeed % 4);
+            setcolor((rayI & 1) ? GREEN : LIGHTGREEN);
+            line(starX, starY,
+                 starX + (int)(cos(rayI * 0.785) * rayLen),
+                 starY + (int)(sin(rayI * 0.785) * rayLen));
+        }
         line(starX - 2, starY - 2, starX + 2, starY + 2);
         line(starX - 2, starY + 2, starX + 2, starY - 2);
         putpixel(starX, starY, WHITE);
@@ -768,24 +978,24 @@ void drawSubtitles(const char *label, const char *line1, const char *line2, int 
     settextstyle(DEFAULT_FONT, HORIZ_DIR, 2);
 
     setcolor(BLACK);
-    drawText(26, 386, label);
+    drawText(42, 386, label);
     setcolor(labelColor);
-    drawText(24, 384, label);
+    drawText(40, 384, label);
 
     setcolor(BLACK);
-    drawText(26, 414, line1);
+    drawText(42, 414, line1);
     setcolor(WHITE);
-    drawText(24, 412, line1);
+    drawText(40, 412, line1);
 
     if (line2[0] != '\0') {
         setcolor(BLACK);
-        drawText(26, 440, line2);
+        drawText(42, 440, line2);
         setcolor(WHITE);
-        drawText(24, 438, line2);
+        drawText(40, 438, line2);
     }
 }
 
-void drawSceneTransition(int localFrame, int totalFrames, int skipIntro) {
+void drawSceneTransitionEx(int localFrame, int totalFrames, int skipIntro, int skipOutro) {
     int fadeFrames;
     int coverRows;
 
@@ -794,7 +1004,7 @@ void drawSceneTransition(int localFrame, int totalFrames, int skipIntro) {
 
     if (!skipIntro && localFrame < fadeFrames) {
         coverRows = ((fadeFrames - localFrame) * 240) / fadeFrames;
-    } else if (localFrame > totalFrames - fadeFrames) {
+    } else if (!skipOutro && localFrame > totalFrames - fadeFrames) {
         coverRows = ((localFrame - (totalFrames - fadeFrames)) * 240) / fadeFrames;
     }
 
@@ -808,42 +1018,66 @@ void drawSceneTransition(int localFrame, int totalFrames, int skipIntro) {
     }
 }
 
-/* Scene 1: Complete Black -> Stars Shine -> Fade Out -> One Last Star -> Fall */
+void drawSceneTransition(int localFrame, int totalFrames, int skipIntro) {
+    drawSceneTransitionEx(localFrame, totalFrames, skipIntro, 0);
+}
+
+/* Scene 1: Complete Black -> 3D Stars -> Fade Out -> One Last Star -> 3D Fall */
 void drawScene1(void) {
-    int f, i, t;
+    int f, i, a;
     int age, lifeLeft, starCol;
-    int lonePhase, r, starX, starY, impactR;
+    int lonePhase, r, starX, starY, impactR, impactY, sx, sy;
     int totalDur;
+    float pScale, mt, mxW, myW, mzW;
     totalDur = 240;
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f;
         beginFrame();
 
-        for (i = 1; i < STAR_COUNT; i++) {
-            if (f >= gStars[i].appearFrame && f < gStars[i].dieFrame) {
-                age = f - gStars[i].appearFrame;
-                lifeLeft = gStars[i].dieFrame - f;
-                starCol = gStars[i].bright ? WHITE : LIGHTCYAN;
+        if (f < 14) {
+            endFrame();
+            delay(FRAME_DELAY(42));
+            continue;
+        }
 
-                if (lifeLeft <= 6) {
-                    starCol = BLUE;
-                } else if (lifeLeft <= 14) {
-                    starCol = DARKGRAY;
-                } else if (lifeLeft <= 22) {
-                    starCol = LIGHTBLUE;
-                } else if (age < 5 && gStars[i].bright) {
-                    drawStarCross(gStars[i].x, gStars[i].cosmicY, 2, LIGHTCYAN);
-                }
+        gCam.cz = (float)f * 0.45f;
+        if (f >= 226) {
+            drawMoonlightSky(f, 0);
+            for (i = 0; i < 20; i++) {
+                putpixel(gStars[i].x, gStars[i].y, (i % 2 == 0) ? LIGHTCYAN : LIGHTGRAY);
+            }
+        } else {
+            for (i = 1; i < STAR_COUNT; i++) {
+                if (f >= gStars[i].appearFrame && f < gStars[i].dieFrame) {
+                    age = f - gStars[i].appearFrame;
+                    lifeLeft = gStars[i].dieFrame - f;
+                    if (!proj3D(gStars[i].wx, gStars[i].wy, gStars[i].wz, &sx, &sy, &pScale)) {
+                        continue;
+                    }
+                    starCol = (pScale > 0.72f || gStars[i].bright) ? WHITE : LIGHTCYAN;
+                    if (pScale < 0.45f) starCol = LIGHTBLUE;
 
-                if (f < 192 || gStars[i].cosmicY < GROUND_Y - 12) {
-                    putpixel(gStars[i].x, gStars[i].cosmicY, starCol);
+                    if (lifeLeft <= 6) {
+                        starCol = BLUE;
+                    } else if (lifeLeft <= 14) {
+                        starCol = DARKGRAY;
+                    } else if (lifeLeft <= 22) {
+                        starCol = LIGHTBLUE;
+                    } else if (age < 5 && gStars[i].bright) {
+                        drawStarCross(sx, sy, 2, LIGHTCYAN);
+                    }
+
+                    if (f < 192 ? (sy != GROUND_Y) : (sy < GROUND_Y - 12)) {
+                        putpixel(sx, sy, starCol);
+                    }
                 }
             }
         }
 
         if (f >= 192) {
-            drawGround(0);
+            drawGroundReflect(0, f, (f >= 219) ? 180 : 0, LIGHTCYAN, 0, 0);
             for (i = 0; i < 10; i++) {
                 drawDeadOrAliveTree(gTrees[i], 0);
             }
@@ -854,46 +1088,61 @@ void drawScene1(void) {
             r = lonePhase ? (7 + (f % 10)) : (4 + (f % 6));
             if (lonePhase) {
                 setcolor(BLUE);
-                circle(gStars[0].x, gStars[0].cosmicY, r + 10);
+                circle(gStars[0].x, gStars[0].cosmicY, r + 11);
                 setcolor(LIGHTBLUE);
-                circle(gStars[0].x, gStars[0].cosmicY, r + 4);
+                circle(gStars[0].x, gStars[0].cosmicY, r + 5);
             }
             setcolor(LIGHTCYAN);
             circle(gStars[0].x, gStars[0].cosmicY, r);
-            drawStarCross(gStars[0].x, gStars[0].cosmicY, r + 5, YELLOW);
+            drawStarCross(gStars[0].x, gStars[0].cosmicY, r + 6, YELLOW);
             setcolor(LIGHTCYAN);
             setfillstyle(SOLID_FILL, WHITE);
             fillellipse(gStars[0].x, gStars[0].cosmicY, lonePhase ? 5 : 4, lonePhase ? 5 : 4);
         } else if (f >= 192 && f < 219) {
-            t = f - 192;
-            starX = 320;
-            starY = 148 + (t * (GROUND_Y - 154)) / 27;
+            mt = (float)(f - 192) / 27.0f;
+            mxW = 0.0f - mt * 125.0f;
+            myW = -52.0f + mt * 195.0f;
+            mzW = 460.0f - mt * 210.0f;
+            if (proj3D(mxW, myW, mzW, &starX, &starY, &pScale)) {
+                /* Keep clean diagonal sweep ending at clearing (180, GROUND_Y-6) */
+                starX = 320 - (int)(mt * 140.0f);
+                starY = 148 + (int)(mt * (float)(GROUND_Y - 154));
+            } else {
+                starX = 320 - (int)(mt * 140.0f);
+                starY = 148 + (int)(mt * (float)(GROUND_Y - 154));
+            }
             setcolor(LIGHTCYAN);
-            line(starX, starY, starX - 12, starY - 44);
+            line(starX, starY, starX - 10, starY - 46);
             setcolor(LIGHTBLUE);
-            line(starX, starY, starX + 5, starY - 32);
+            line(starX, starY, starX + 14, starY - 34);
             setcolor(YELLOW);
-            line(starX, starY, starX - 3, starY - 58);
+            line(starX, starY, starX + 8, starY - 64);
+            for (i = 0; i < 12; i++) {
+                putpixel(starX + i * 3 + ((f + i * 5) % 9) - 4,
+                         starY - 8 - i * 5,
+                         (i & 1) ? YELLOW : LIGHTCYAN);
+            }
             setcolor(LIGHTCYAN);
             setfillstyle(SOLID_FILL, WHITE);
-            fillellipse(starX, starY, 6, 6);
+            fillellipse(starX, starY, 7, 7);
         } else if (f >= 219) {
-            impactR = (f - 219) * 12;
+            impactR = (f - 219) * 14;
+            impactY = GROUND_Y - 6 - ((f > 228) ? ((f - 228) * 8) / 11 : 0);
             setcolor(LIGHTBLUE);
-            circle(320, GROUND_Y - 6, impactR);
+            circle(180, impactY, impactR);
             setcolor(LIGHTCYAN);
-            circle(320, GROUND_Y - 6, (impactR * 65) / 100);
+            circle(180, impactY, (impactR * 65) / 100);
             setcolor(WHITE);
-            circle(320, GROUND_Y - 6, (impactR * 35) / 100);
+            circle(180, impactY, (impactR * 35) / 100);
+            for (a = 0; a < 14; a++) {
+                putpixel(150 + ((a * 19 + f * 3) % 60),
+                         GROUND_Y - 10 - (((f - 219) * 4 + a * 5) % 48),
+                         (a & 1) ? YELLOW : WHITE);
+            }
+            drawStarCross(180, impactY, 10 + (f % 5), YELLOW);
             setcolor(LIGHTCYAN);
             setfillstyle(SOLID_FILL, WHITE);
-            fillellipse(320, GROUND_Y - 6, 9, 9);
-        }
-
-        if (f < 14) {
-            endFrame();
-            delay(FRAME_DELAY(42));
-            continue;
+            fillellipse(180, impactY, 9, 9);
         }
 
         if (f < 24) {
@@ -923,38 +1172,46 @@ void drawScene1(void) {
                 YELLOW);
         }
 
-        drawSceneTransition(f, totalDur, 1);
+        /* Skip closing shutter so Scene 1 flows seamlessly into Scene 2 */
+        drawSceneTransitionEx(f, totalDur, 1, 1);
         endFrame();
         delay(FRAME_DELAY(42));
     }
+    gCam.cz = 0.0f;
 }
 
-/* Scene 2: The Birth of a Ghost */
+/* Scene 2: Seamless Star-to-Boy Metamorphosis & Birth of a Ghost */
 void drawScene2(void) {
-    static int flowerX[8] = { 150, 195, 240, 285, 330, 375, 420, 455 };
-    int f, i, boyX, bloomPhase;
+    static int flowerX[8] = { 180, 220, 260, 300, 340, 380, 420, 456 };
+    int f, i, boyX, bloomPhase, coreY, ringR, starR, boyAlpha, lit;
     int totalDur;
     totalDur = 180;
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f + 240;
         beginFrame();
 
-        drawMoonlightSky(f, 0);
+        drawMoonlightSky(gFrameSeed, 0);
         for (i = 0; i < 20; i++) {
             putpixel(gStars[i].x, gStars[i].y, (i % 2 == 0) ? LIGHTCYAN : LIGHTGRAY);
         }
 
-        drawGround(f > 62 ? 1 : 0);
-        boyX = 130 + (f * 310) / totalDur;
+        boyX = (f < 52) ? 180 : 180 + ((f - 52) * 280) / (totalDur - 52);
+        drawGroundReflect(f > 62 ? 1 : 0, gFrameSeed, boyX, LIGHTCYAN, 0, 0);
 
         for (i = 0; i < 10; i++) {
-            drawDeadOrAliveTree(gTrees[i], (boyX > gTrees[i].x - 30) ? 1 : 0);
+            lit = (f >= 52)
+                ? ((boyX > gTrees[i].x - 30) ? 1 : 0)
+                : ((f >= 38 && abs(gTrees[i].x - 180) < (f - 36) * 12) ? 1 : 0);
+            drawDeadOrAliveTree(gTrees[i], lit);
         }
 
         for (i = 0; i < 8; i++) {
-            if (boyX >= flowerX[i]) {
-                bloomPhase = (boyX - flowerX[i]) / 16 + 1;
+            if (f >= 44 && boyX >= flowerX[i]) {
+                bloomPhase = (f < 52)
+                    ? ((f - 44) / 3 + 1)
+                    : ((boyX - flowerX[i]) / 14 + 1);
                 if (bloomPhase > 3) bloomPhase = 3;
                 drawGrassTuft(flowerX[i] - 12, GROUND_Y, 9, LIGHTGREEN);
                 drawGrassTuft(flowerX[i] + 13, GROUND_Y, 7, CYAN);
@@ -963,9 +1220,44 @@ void drawScene2(void) {
             }
         }
 
-        setcolor(LIGHTCYAN);
-        circle(boyX, GROUND_Y, 8 + (f % 10));
-        drawBoySpirit(boyX, GROUND_Y, 3, 0, f / 6, f);
+        if (f < 52) {
+            coreY = GROUND_Y - 14 - ((f < 24) ? (f * 14) / 24 : 14);
+            ringR = 34 - (f * 20) / 52;
+            setcolor(LIGHTBLUE);
+            line(180, GROUND_Y, 180, GROUND_Y - 64);
+            setcolor(CYAN);
+            line(174, GROUND_Y, 174, GROUND_Y - 48);
+            line(186, GROUND_Y, 186, GROUND_Y - 48);
+            setcolor(YELLOW);
+            circle(180, coreY, ringR);
+            setcolor(LIGHTCYAN);
+            circle(180, coreY, (ringR * 7) / 10);
+            setcolor(WHITE);
+            circle(180, coreY, ringR / 2);
+            for (i = 0; i < 10; i++) {
+                putpixel(180 + (int)(cos(f * 0.25 + i * 0.63) * (ringR + 4)),
+                         coreY + (int)(sin(f * 0.25 + i * 0.63) * (ringR / 2)),
+                         (i & 1) ? YELLOW : WHITE);
+            }
+            if (f < 26) {
+                starR = 8 - f / 5;
+                setcolor(LIGHTCYAN);
+                setfillstyle(SOLID_FILL, WHITE);
+                fillellipse(180, coreY, starR, starR);
+            }
+            if (f >= 12) {
+                boyAlpha = (f < 25) ? 1 : (f < 39 ? 2 : 3);
+                drawBoySpirit(180, GROUND_Y, boyAlpha, 0, 0, gFrameSeed);
+            }
+            if (f >= 38) {
+                setcolor(LIGHTCYAN);
+                circle(180, GROUND_Y - 24, (f - 38) * 12);
+            }
+        } else {
+            setcolor(LIGHTCYAN);
+            circle(boyX, GROUND_Y, 8 + (f % 10));
+            drawBoySpirit(boyX, GROUND_Y, 3, 0, (f - 52) / 5, gFrameSeed);
+        }
 
         if (f < 90) {
             drawSubtitles("Narrator",
@@ -979,7 +1271,8 @@ void drawScene2(void) {
                 YELLOW);
         }
 
-        drawSceneTransition(f, totalDur, 0);
+        /* Skip opening shutter so Scene 2 receives the continuous burst from Scene 1 */
+        drawSceneTransitionEx(f, totalDur, 1, 0);
         endFrame();
         delay(FRAME_DELAY(42));
     }
@@ -993,23 +1286,11 @@ void drawScene3(void) {
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f;
         beginFrame();
 
         united = (f >= 65);
         waveDist = united ? ((f - 65) * 9) : 0;
-
-        drawMoonlightSky(f, united);
-        for (i = 0; i < (united ? 44 : 24); i++) {
-            putpixel(gStars[i].x, gStars[i].y,
-                     united ? ((i % 3 == 0) ? YELLOW : LIGHTCYAN) : LIGHTBLUE);
-        }
-
-        drawGround(united ? 2 : 1);
-        for (i = 0; i < 10; i++) {
-            dist = abs(gTrees[i].x - 320);
-            phase = (united && waveDist >= dist) ? 2 : 1;
-            drawDeadOrAliveTree(gTrees[i], phase);
-        }
 
         if (f < 75) {
             boyX = 180 + (f * 95) / 75;
@@ -1019,6 +1300,19 @@ void drawScene3(void) {
             girlX = 365 + (int)(sin(((f - 75) / 105.0) * 4.71) * 42);
         }
         midX = (boyX + girlX) / 2;
+
+        drawMoonlightSky(f, united);
+        for (i = 0; i < (united ? 44 : 24); i++) {
+            putpixel(gStars[i].x, gStars[i].y,
+                     united ? ((i % 3 == 0) ? YELLOW : LIGHTCYAN) : LIGHTBLUE);
+        }
+
+        drawGroundReflect(united ? 2 : 1, f, boyX, LIGHTCYAN, girlX, united ? YELLOW : LIGHTGREEN);
+        for (i = 0; i < 10; i++) {
+            dist = abs(gTrees[i].x - 320);
+            phase = (united && waveDist >= dist) ? 2 : 1;
+            drawDeadOrAliveTree(gTrees[i], phase);
+        }
 
         for (i = 0; i < 13; i++) {
             fx = 56 + i * 46;
@@ -1054,8 +1348,8 @@ void drawScene3(void) {
         setcolor(united ? LIGHTGREEN : LIGHTBLUE);
         circle(midX, GROUND_Y - 28, 12 + (f % 12));
 
-        drawBoySpirit(boyX, GROUND_Y, 3, 0, f / 6, f);
-        drawGirlSpirit(girlX, GROUND_Y, united ? 3 : 2, 0, 0, f / 6, 0);
+        drawBoySpirit(boyX, GROUND_Y, 3, 0, f / 5, f);
+        drawGirlSpirit(girlX, GROUND_Y, united ? 3 : 2, 0, 0, f / 5, 0);
 
         if (f < 75) {
             drawSubtitles("Narrator",
@@ -1083,6 +1377,7 @@ void drawScene4(void) {
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f;
         beginFrame();
 
         solemn = (f >= 90);
@@ -1097,7 +1392,7 @@ void drawScene4(void) {
         setcolor(DARKGRAY);
         arc(315, GROUND_Y - 30, 15, 165, 86);
 
-        drawGround(solemn ? 1 : 2);
+        drawGroundReflect(solemn ? 1 : 2, f, 270, LIGHTBLUE, 360, CYAN);
         for (i = 0; i < 10; i++) {
             drawDeadOrAliveTree(gTrees[i], solemn ? 1 : 2);
         }
@@ -1163,6 +1458,7 @@ void drawScene5(void) {
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f;
         beginFrame();
 
         drawMoonlightSky(f, 0);
@@ -1170,7 +1466,7 @@ void drawScene5(void) {
             putpixel(gStars[i].x, gStars[i].y, LIGHTGRAY);
         }
 
-        drawGround(1);
+        drawGroundReflect(1, f, f < 65 ? 272 + f / 3 : 0, LIGHTBLUE, 344, LIGHTGREEN);
         for (i = 0; i < 10; i++) {
             drawDeadOrAliveTree(gTrees[i], 1);
         }
@@ -1182,18 +1478,18 @@ void drawScene5(void) {
             boyAlpha = (f < 36) ? 2 : ((f % 2 == 0) ? 1 : 0);
             drawBoySpirit(272 + f / 3, GROUND_Y, boyAlpha, 1, 0, f);
             if (f > 36) {
-                for (i = 0; i < 22; i++) {
-                    putpixel(280 + ((i * 9) % 28),
-                             GROUND_Y - 10 - (((f - 36) * 3 + i * 7) % 95),
+                for (i = 0; i < 24; i++) {
+                    putpixel(280 + ((i * 9) % 30),
+                             GROUND_Y - 10 - (((f - 36) * 3 + i * 7) % 105),
                              (i % 2 == 0) ? LIGHTCYAN : WHITE);
                 }
             }
             drawGirlSpirit(366 - f / 3, GROUND_Y, 1, 0, 0, 0, 0);
         } else if (f < 150) {
-            for (i = 0; i < 14; i++) {
-                putpixel(288 + ((i * 11) % 36),
-                         GROUND_Y - 62 - (((f - 65) * 2 + i * 14) % 140),
-                         (i % 2 == 0) ? LIGHTCYAN : LIGHTBLUE);
+            for (i = 0; i < 16; i++) {
+                putpixel(288 + ((i * 11) % 42),
+                         GROUND_Y - 60 - (((f - 65) * 2 + i * 14) % 145),
+                         (i % 2 == 0) ? LIGHTCYAN : LIGHTGREEN);
             }
             drawGirlSpirit(344, GROUND_Y, 1, 1, 0, 0, 0);
         } else {
@@ -1237,6 +1533,7 @@ void drawScene6(void) {
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f;
         beginFrame();
 
         drawMoonlightSky(f, 1);
@@ -1244,7 +1541,7 @@ void drawScene6(void) {
             putpixel(gStars[i].x, gStars[i].y, (i % 2 == 0) ? LIGHTCYAN : YELLOW);
         }
 
-        drawGround(2);
+        drawGroundReflect(2, f, 320, YELLOW, 0, 0);
         for (i = 0; i < 10; i++) {
             drawDeadOrAliveTree(gTrees[i], 2);
         }
@@ -1329,6 +1626,7 @@ void drawEndScreen(void) {
 
     for (f = 0; f < totalDur; f++) {
         if (checkInput() != 0) return;
+        gFrameSeed = f;
         beginFrame();
 
         drawMoonlightSky(f, 1);
@@ -1340,7 +1638,7 @@ void drawEndScreen(void) {
             }
         }
 
-        drawGround(2);
+        drawGroundReflect(2, f, 0, 0, 0, 0);
         for (i = 0; i < 10; i++) {
             drawDeadOrAliveTree(gTrees[i], 2);
         }
