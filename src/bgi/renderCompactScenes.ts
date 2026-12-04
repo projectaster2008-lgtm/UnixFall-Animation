@@ -596,7 +596,7 @@ function sceneFive(buf: BgiBuffer, frame: number): void {
     }
   }
   caption(buf, frame < 65 ? 'His light begins to fracture into the night.'
-    : frame < 150 ? 'BOY:  I\\'m running out of time.' : 'She reaches for him, but the light slips away.');
+    : frame < 150 ? 'BOY:  I\'m running out of time.' : 'She reaches for him, but the light slips away.');
 }
 
 function sceneSix(buf: BgiBuffer, frame: number): void {
