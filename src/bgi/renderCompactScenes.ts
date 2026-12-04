@@ -22,11 +22,13 @@ export const COMPACT_TOTAL_FRAMES = COMPACT_SCENE_DURATIONS.reduce((sum, value) 
 const py = (y: number): number => y + TOP;
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const wave = (frame: number, speed: number, span: number): number =>
-  Math.sin(frame * speed * 0.01) * span;
+  Math.trunc(Math.sin(frame * speed * 0.01) * span);
 
 function noise2(x: number, y: number, seed: number): number {
-  let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 1442695041);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  let n = (Math.imul(x | 0, 374761393)
+    ^ Math.imul(y | 0, 668265263)
+    ^ Math.imul(seed | 0, 1442695041)) >>> 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0;
   return (n ^ (n >>> 16)) & 32767;
 }
 
@@ -79,10 +81,10 @@ function quad(
 
 function project3D(wx: number, wy: number, wz: number): { x: number; y: number; scale: number } {
   const z = clamp(wz, 0, 900);
-  const scale = 50000 / (500 + z);
+  const scale = Math.trunc(50000 / (500 + z));
   return {
-    x: 320 + (wx * scale) / 100,
-    y: HORIZON + ((900 - z) * 210) / 1000 - (wy * scale) / 100,
+    x: 320 + Math.trunc((wx * scale) / 100),
+    y: HORIZON + Math.trunc(((900 - z) * 210) / 1000) - Math.trunc((wy * scale) / 100),
     scale,
   };
 }
@@ -262,6 +264,117 @@ function drawGround(buf: BgiBuffer, frame: number, restored: boolean): void {
   drawWaterStream(buf, frame, restored);
 }
 
+
+function drawTreeRoots(
+  buf: BgiBuffer, x: number, y: number, scale: number, kind: number, restored: boolean
+): void {
+  if (scale < 28) return;
+  const reach = clamp(Math.trunc(scale / 8), 3, 12);
+  const spread = clamp(Math.trunc(scale / 6), 4, 18);
+  const rootColor = restored ? BgiColor.BROWN : BgiColor.DARKGRAY;
+  const tipColor = restored ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY;
+
+  line(buf, x - 1, y - reach, x - spread, y + reach, rootColor);
+  line(buf, x - spread, y + reach, x - spread - reach, y + reach * 2, rootColor);
+  line(buf, x + 1, y - reach, x + spread, y + reach, rootColor);
+  line(buf, x + spread, y + reach, x + spread + reach, y + reach * 2, rootColor);
+  line(buf, x, y, x + (kind === 1 ? -reach : reach), y + reach * 2, BgiColor.BROWN);
+  line(buf, x - reach / 2, y + reach, x - reach, y + reach * 2,
+    restored ? BgiColor.LIGHTRED : BgiColor.BROWN);
+  line(buf, x + reach / 2, y + reach, x + reach, y + reach * 2,
+    restored ? BgiColor.LIGHTRED : BgiColor.BROWN);
+
+  if (restored) {
+    filledCircle(buf, x - spread / 2, y + reach, 1 + Math.trunc(reach / 5), tipColor);
+    filledCircle(buf, x + spread / 2, y + reach, 1 + Math.trunc(reach / 5), BgiColor.GREEN);
+    buf.putpixel(x - spread, py(y + reach), BgiColor.YELLOW);
+    buf.putpixel(x + spread, py(y + reach), BgiColor.LIGHTCYAN);
+  } else {
+    line(buf, x - spread / 2, y + reach, x - spread, y + reach * 2, BgiColor.BROWN);
+    line(buf, x + spread / 2, y + reach, x + spread, y + reach * 2, BgiColor.BROWN);
+  }
+}
+
+function drawAtmosphericMist(buf: BgiBuffer, frame: number, restored: boolean): void {
+  for (let layer = 0; layer < 3; layer++) {
+    const baseY = 166 + layer * 22;
+    const speed = 3 + layer * 2;
+    const span = 3 + layer * 2;
+    const color = restored
+      ? (layer === 0 ? BgiColor.GREEN : layer === 1 ? BgiColor.LIGHTGREEN : BgiColor.LIGHTCYAN)
+      : (layer === 0 ? BgiColor.BLUE : layer === 1 ? BgiColor.DARKGRAY : BgiColor.LIGHTBLUE);
+    let lastX = 0;
+    let lastY = baseY + wave(frame + layer * 17, speed, span);
+    let segment = 0;
+    for (let x = 16; x <= 640; x += 16, segment++) {
+      const y = baseY + wave(frame + x / 4 + layer * 19, speed, span);
+      line(buf, lastX, lastY, x, y, color);
+      if ((segment + layer) % 3 === 0) {
+        line(buf, lastX, lastY + 2, x, y + 2,
+          restored ? BgiColor.LIGHTCYAN : BgiColor.DARKGRAY);
+      }
+      lastX = x;
+      lastY = y;
+    }
+  }
+
+  for (let layer = 0; layer < 6; layer++) {
+    const drift = (Math.floor(frame / 3) + layer * 97) % 690 - 25;
+    const y = 194 + layer * 17 + wave(frame + layer * 13, 3, 3);
+    line(buf, drift, y, drift + 24, y - 2, restored ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY);
+    line(buf, drift + 5, y + 3, drift + 29, y + 1, restored ? BgiColor.GREEN : BgiColor.BLUE);
+  }
+}
+
+function drawGroundRelics(buf: BgiBuffer, frame: number, restored: boolean): void {
+  for (let i = 0; i < 24; i++) {
+    const wx = (noise2(i * 23, i * 7, 207) % 760) - 380;
+    const wz = 120 + noise2(i * 17, i * 11, 53) % 760;
+    const point = project3D(wx, 0, wz);
+    if (point.x < 4 || point.x > 636 || point.y < 172 || point.y > 322) continue;
+    const r = clamp(Math.trunc(point.scale / 14), 1, 7);
+    const stoneColor = restored
+      ? (i % 3 === 0 ? BgiColor.LIGHTGRAY : BgiColor.BROWN)
+      : (i % 3 === 0 ? BgiColor.DARKGRAY : BgiColor.BROWN);
+    polygon(buf, [
+      point.x - r, point.y,
+      point.x - r / 2, point.y - r / 2,
+      point.x + r, point.y - r / 3,
+      point.x + (r * 2) / 3, point.y + r / 2,
+      point.x - r / 2, point.y + r / 2,
+    ], stoneColor, restored ? BgiColor.LIGHTRED : BgiColor.DARKGRAY);
+    if (r > 3) {
+      line(buf, point.x - r / 2, point.y - 1, point.x + r / 2, point.y - 2,
+        restored ? BgiColor.LIGHTGRAY : BgiColor.LIGHTRED);
+    }
+    if (i % 4 === 0) {
+      buf.putpixel(point.x - r, py(point.y - r), restored ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY);
+      buf.putpixel(point.x + r, py(point.y + r / 2), restored ? BgiColor.YELLOW : BgiColor.BROWN);
+    }
+  }
+
+  for (let i = 0; i < 6; i++) {
+    const wx = (i % 2 ? 1 : -1) * (46 + i * 31);
+    const wz = 190 + i * 91;
+    const point = project3D(wx, 0, wz);
+    if (point.x < 4 || point.x > 636 || point.y < 175 || point.y > 320) continue;
+    const r = clamp(Math.trunc(point.scale / 30), 1, 3);
+    line(buf, point.x, point.y, point.x, point.y - r * 3, BgiColor.LIGHTGRAY);
+    filledCircle(buf, point.x, point.y - r * 3, r * 2, restored ? BgiColor.LIGHTRED : BgiColor.BROWN);
+    line(buf, point.x - r, point.y - r * 3, point.x + r, point.y - r * 3,
+      restored ? BgiColor.LIGHTMAGENTA : BgiColor.LIGHTRED);
+    if (i % 2 === 0) buf.putpixel(point.x, py(point.y - r * 4), BgiColor.WHITE);
+  }
+
+  for (let i = 0; i < 8; i++) {
+    const x = 35 + (i * 79 + Math.floor(frame / 2)) % 565;
+    const y = 238 + (i * 13) % 74;
+    if ((frame + i * 7) % 18 < 5) {
+      buf.putpixel(x, py(y), restored ? BgiColor.LIGHTCYAN : BgiColor.LIGHTBLUE);
+    }
+  }
+}
+
 function drawTree(
   buf: BgiBuffer, wx: number, wz: number, height: number,
   kind: number, alive: boolean, frame: number
@@ -288,6 +401,7 @@ function drawTree(
         bark % 2 ? BgiColor.BROWN : BgiColor.LIGHTRED);
     }
   }
+  drawTreeRoots(buf, base.x, base.y, base.scale, kind, alive);
   line(buf, topX, topY + crown, topX - side * crown, topY + crown * 2, BgiColor.BROWN);
   line(buf, topX, topY + crown * 2, topX + side * crown, topY + crown * 3, BgiColor.BROWN);
 
@@ -364,6 +478,7 @@ function drawForest(buf: BgiBuffer, frame: number, restored: boolean, radiant: b
   drawSky(buf, frame, radiant);
   drawMountains(buf, frame, radiant);
   drawGround(buf, frame, restored);
+  drawAtmosphericMist(buf, frame, restored);
 
   for (const index of TREE_DRAW_ORDER) {
     const [x, z, height, kind] = TREE_LAYOUT[index];
@@ -406,6 +521,7 @@ function drawForest(buf: BgiBuffer, frame: number, restored: boolean, radiant: b
       if (point.scale > 55 && i % 4 === 0) filledCircle(buf, point.x, y, 1, color);
     }
   }
+  drawGroundRelics(buf, frame, restored);
   drawForegroundCanopy(buf, frame, restored);
 }
 
@@ -485,6 +601,16 @@ function boy(buf: BgiBuffer, x: number, y: number, frame: number, fading: boolea
   filledCircle(buf, x - 6, headY + 1, 2, BgiColor.BLACK);
   filledCircle(buf, x + 5, headY + 1, 2, BgiColor.BLACK);
   line(buf, x - 7, headY - 10, x + 3, headY - 15, fading ? BgiColor.DARKGRAY : BgiColor.WHITE);
+  /* Faceted hair silhouette and moon-facing fringe. */
+  polygon(buf, [
+    x - 15, headY - 7, x - 11, headY - 16, x - 2, headY - 19,
+    x + 10, headY - 13, x + 14, headY - 5,
+  ], fading ? BgiColor.DARKGRAY : BgiColor.BLUE, fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
+  /* Eye glints, cheek planes and the small star at the heart. */
+  buf.putpixel(x - 5, py(headY), BgiColor.WHITE);
+  buf.putpixel(x + 6, py(headY), BgiColor.WHITE);
+  filledCircle(buf, x - 10, headY + 6, 2, fading ? BgiColor.DARKGRAY : BgiColor.LIGHTBLUE);
+  filledCircle(buf, x + 10, headY + 6, 2, fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
 
   polygon(buf, [
     x - 13, headY + 12, x + 13, headY + 12, x + 20, y - 5,
@@ -536,6 +662,26 @@ function girl(
   filledCircle(buf, x + 5, headY, 2, BgiColor.BLACK);
   line(buf, x - 3, headY + 8, x + 4, headY + 8, BgiColor.RED);
   line(buf, x - 9, headY - 13, x + 2, headY - 17, BgiColor.LIGHTRED);
+  buf.putpixel(x - 3, py(headY - 1), BgiColor.WHITE);
+  buf.putpixel(x + 6, py(headY - 1), BgiColor.WHITE);
+  filledCircle(buf, x - 9, headY + 7, 2, BgiColor.LIGHTMAGENTA);
+  filledCircle(buf, x + 9, headY + 7, 2, BgiColor.LIGHTRED);
+  /* Leaf crown, long hair ribbons and layered nature halo. */
+  if (nature) {
+    polygon(buf, [x - 19, headY - 12, x - 24, headY - 25, x - 11, headY - 19, x - 7, headY - 8],
+      BgiColor.GREEN, BgiColor.LIGHTGREEN);
+    polygon(buf, [x - 5, headY - 17, x, headY - 32, x + 7, headY - 17, x, headY - 10],
+      BgiColor.LIGHTGREEN, BgiColor.LIGHTCYAN);
+    polygon(buf, [x + 8, headY - 8, x + 13, headY - 21, x + 25, headY - 17, x + 18, headY - 5],
+      BgiColor.GREEN, BgiColor.LIGHTGREEN);
+    line(buf, x - 15, headY + 7, x - 21, headY + 34, BgiColor.BROWN);
+    line(buf, x + 14, headY + 7, x + 21, headY + 34, BgiColor.BROWN);
+    line(buf, x - 21, headY + 34, x - 17, headY + 42, BgiColor.LIGHTGREEN);
+    line(buf, x + 21, headY + 34, x + 17, headY + 42, BgiColor.LIGHTGREEN);
+  } else {
+    line(buf, x - 14, headY - 6, x - 21, headY + 20, BgiColor.BROWN);
+    line(buf, x + 14, headY - 6, x + 21, headY + 20, BgiColor.BROWN);
+  }
 
   polygon(buf, [
     x - 10, headY + 14, x + 10, headY + 14,
@@ -544,6 +690,17 @@ function girl(
   quad(buf, x - 8, headY + 17, x + 2, headY + 17, x + 8, skirtY - 2, x - 13, skirtY - 2,
     nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED,
     nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTMAGENTA);
+  /* Bodice, sash and individual skirt folds. */
+  quad(buf, x - 7, headY + 17, x + 7, headY + 17, x + 5, headY + 30, x - 5, headY + 30,
+    nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTMAGENTA,
+    nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED);
+  line(buf, x - 8, headY + 27, x + 8, headY + 27, BgiColor.YELLOW);
+  line(buf, x - 7, headY + 30, x + 9, skirtY - 3, nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTRED);
+  line(buf, x + 7, headY + 30, x - 8, skirtY - 3, nature ? BgiColor.GREEN : BgiColor.RED);
+  for (let pleat = -1; pleat <= 1; pleat++) {
+    line(buf, x + pleat * 5, headY + 32, x + pleat * 11, skirtY - 2,
+      nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTMAGENTA);
+  }
   line(buf, x + 10, headY + 20, x + 18, skirtY - 3, nature ? BgiColor.GREEN : BgiColor.RED);
 
   line(buf, x - 9, headY + 20, x - 19, armY, BgiColor.LIGHTRED);
@@ -609,6 +766,21 @@ function boyPerspective(
     depthUnit(8, unit), fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
   filledCircle(buf, point.x - depthUnit(4, unit), headY, 1, BgiColor.BLACK);
   filledCircle(buf, point.x + depthUnit(4, unit), headY, 1, BgiColor.BLACK);
+  /* Faceted hair silhouette and moon-facing fringe. */
+  polygon(buf, [
+    point.x - depthUnit(14, unit), headY - depthUnit(5, unit),
+    point.x - depthUnit(10, unit), headY - depthUnit(15, unit),
+    point.x - depthUnit(2, unit), headY - depthUnit(18, unit),
+    point.x + depthUnit(9, unit), headY - depthUnit(12, unit),
+    point.x + depthUnit(13, unit), headY - depthUnit(4, unit),
+  ], fading ? BgiColor.DARKGRAY : BgiColor.BLUE, fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
+  /* Eye glints, cheek planes and the small star at the heart. */
+  buf.putpixel(point.x - depthUnit(3, unit), py(headY - 1), BgiColor.WHITE);
+  buf.putpixel(point.x + depthUnit(5, unit), py(headY - 1), BgiColor.WHITE);
+  filledCircle(buf, point.x - depthUnit(8, unit), headY + depthUnit(6, unit), 1,
+    fading ? BgiColor.DARKGRAY : BgiColor.LIGHTBLUE);
+  filledCircle(buf, point.x + depthUnit(8, unit), headY + depthUnit(6, unit), 1,
+    fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
 
   polygon(buf, [
     point.x - depthUnit(12, unit), headY + depthUnit(10, unit),
@@ -682,6 +854,40 @@ function girlPerspective(
   filledCircle(buf, point.x, headY + 1, headR, BgiColor.LIGHTRED);
   filledCircle(buf, point.x - depthUnit(4, unit), headY, 1, BgiColor.BLACK);
   filledCircle(buf, point.x + depthUnit(4, unit), headY, 1, BgiColor.BLACK);
+  buf.putpixel(point.x - depthUnit(3, unit), py(headY - 1), BgiColor.WHITE);
+  buf.putpixel(point.x + depthUnit(5, unit), py(headY - 1), BgiColor.WHITE);
+  filledCircle(buf, point.x - depthUnit(8, unit), headY + depthUnit(6, unit), 1, BgiColor.LIGHTMAGENTA);
+  filledCircle(buf, point.x + depthUnit(8, unit), headY + depthUnit(6, unit), 1, BgiColor.LIGHTRED);
+  /* Leaf crown, long hair ribbons and layered nature halo. */
+  if (nature) {
+    polygon(buf, [
+      point.x - depthUnit(19, unit), headY - depthUnit(12, unit),
+      point.x - depthUnit(24, unit), headY - depthUnit(25, unit),
+      point.x - depthUnit(11, unit), headY - depthUnit(19, unit),
+      point.x - depthUnit(7, unit), headY - depthUnit(8, unit),
+    ], BgiColor.GREEN, BgiColor.LIGHTGREEN);
+    polygon(buf, [
+      point.x - depthUnit(5, unit), headY - depthUnit(17, unit),
+      point.x, headY - depthUnit(32, unit),
+      point.x + depthUnit(7, unit), headY - depthUnit(17, unit),
+      point.x, headY - depthUnit(10, unit),
+    ], BgiColor.LIGHTGREEN, BgiColor.LIGHTCYAN);
+    polygon(buf, [
+      point.x + depthUnit(8, unit), headY - depthUnit(8, unit),
+      point.x + depthUnit(13, unit), headY - depthUnit(21, unit),
+      point.x + depthUnit(25, unit), headY - depthUnit(17, unit),
+      point.x + depthUnit(18, unit), headY - depthUnit(5, unit),
+    ], BgiColor.GREEN, BgiColor.LIGHTGREEN);
+    line(buf, point.x - depthUnit(15, unit), headY + depthUnit(7, unit),
+      point.x - depthUnit(21, unit), headY + depthUnit(34, unit), BgiColor.BROWN);
+    line(buf, point.x + depthUnit(14, unit), headY + depthUnit(7, unit),
+      point.x + depthUnit(21, unit), headY + depthUnit(34, unit), BgiColor.BROWN);
+  } else {
+    line(buf, point.x - depthUnit(14, unit), headY - depthUnit(6, unit),
+      point.x - depthUnit(21, unit), headY + depthUnit(20, unit), BgiColor.BROWN);
+    line(buf, point.x + depthUnit(14, unit), headY - depthUnit(6, unit),
+      point.x + depthUnit(21, unit), headY + depthUnit(20, unit), BgiColor.BROWN);
+  }
 
   polygon(buf, [
     point.x - depthUnit(9, unit), headY + depthUnit(13, unit),
@@ -696,6 +902,25 @@ function girlPerspective(
     point.x - depthUnit(12, unit), skirtY - 2,
     nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED,
     nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTMAGENTA);
+  /* Bodice, sash and individual skirt folds. */
+  quad(buf,
+    point.x - depthUnit(6, unit), headY + depthUnit(17, unit),
+    point.x + depthUnit(6, unit), headY + depthUnit(17, unit),
+    point.x + depthUnit(5, unit), headY + depthUnit(29, unit),
+    point.x - depthUnit(5, unit), headY + depthUnit(29, unit),
+    nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTMAGENTA,
+    nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED);
+  line(buf, point.x - depthUnit(8, unit), headY + depthUnit(27, unit),
+    point.x + depthUnit(8, unit), headY + depthUnit(27, unit), BgiColor.YELLOW);
+  line(buf, point.x - depthUnit(7, unit), headY + depthUnit(30, unit),
+    point.x + depthUnit(9, unit), skirtY - 3, nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTRED);
+  line(buf, point.x + depthUnit(7, unit), headY + depthUnit(30, unit),
+    point.x - depthUnit(8, unit), skirtY - 3, nature ? BgiColor.GREEN : BgiColor.RED);
+  for (let pleat = -1; pleat <= 1; pleat++) {
+    line(buf, point.x + depthUnit(pleat * 5, unit), headY + depthUnit(32, unit),
+      point.x + depthUnit(pleat * 11, unit), skirtY - 2,
+      nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTMAGENTA);
+  }
   line(buf, point.x, headY + depthUnit(18, unit), point.x, skirtY - 1, BgiColor.YELLOW);
   line(buf, point.x - depthUnit(8, unit), headY + depthUnit(19, unit),
     point.x - depthUnit(18, unit), armY, BgiColor.LIGHTRED);
