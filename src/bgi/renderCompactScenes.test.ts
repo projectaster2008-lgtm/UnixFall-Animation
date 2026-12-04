@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BgiBuffer } from './BgiBuffer';
+import { BGI_PALETTE_RGB, BgiColor } from '../animation/timeline';
 import {
   COMPACT_SCENE_DURATIONS,
   COMPACT_TOTAL_FRAMES,
@@ -72,4 +73,34 @@ test('cinematic compact scenes render layered color and textured detail', () => 
     assert.ok(colors.size >= 8, `Frame ${frame} should use layered scene colors, got ${colors.size}`);
     assert.ok(litPixels > 3000, `Frame ${frame} should contain a substantial rendered environment, got ${litPixels} lit pixels`);
   }
+});
+
+
+test('compact finale exposes the reflective stream in the lower forest composition', () => {
+  const buffer = new BgiBuffer();
+  renderCompactBgiFrame(buffer, 1260);
+
+  const streamColors = [
+    BGI_PALETTE_RGB[BgiColor.CYAN],
+    BGI_PALETTE_RGB[BgiColor.LIGHTBLUE],
+    BGI_PALETTE_RGB[BgiColor.LIGHTCYAN],
+  ];
+  let reflectivePixels = 0;
+
+  for (let y = 235; y < 390; y++) {
+    for (let x = 215; x < 370; x++) {
+      const offset = (y * buffer.width + x) * 4;
+      const r = buffer.pixels[offset];
+      const g = buffer.pixels[offset + 1];
+      const b = buffer.pixels[offset + 2];
+      if (streamColors.some(([sr, sg, sb]) => r === sr && g === sg && b === sb)) {
+        reflectivePixels++;
+      }
+    }
+  }
+
+  assert.ok(
+    reflectivePixels > 20,
+    `The finale should show a visible moonlit stream, found ${reflectivePixels} reflective pixels`
+  );
 });
