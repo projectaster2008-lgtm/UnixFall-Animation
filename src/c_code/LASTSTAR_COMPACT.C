@@ -306,8 +306,6 @@ void drawSky(int frame, int radiant)
 void drawMountains(int frame, int radiant)
 {
     int far[16], near[16], i;
-    static int ridgeA[8] = { 0, 151, 88, 105, 170, 145, 260, 112 };
-    static int ridgeB[8] = { 260, 112, 350, 150, 455, 102, 640, 150 };
     far[0] = 0; far[1] = 162;
     far[2] = 88; far[3] = 106 + wave(frame, 3, 2);
     far[4] = 170; far[5] = 146;
@@ -339,9 +337,9 @@ void drawMountains(int frame, int radiant)
 
 void drawGroundPlane(int frame, int restored)
 {
-    int i, x, z, sx, sy, scale, ex, ey, es;
+    int i, x, z, sx, sy, scale, ex, ey;
     int ground[8] = { 0, 158, 639, 158, 639, 349, 0, 349 };
-    polygon(4, ground, restored ? GREEN : BLACK, restored ? DARKGREEN : DARKGRAY);
+    polygon(4, ground, restored ? GREEN : BLACK, restored ? GREEN : DARKGRAY);
 
     /* Depth bands create a layered forest floor instead of a flat rectangle. */
     for (i = 0; i < 7; ++i) {
@@ -353,14 +351,14 @@ void drawGroundPlane(int frame, int restored)
 
     /* Perspective roots / trail converge at the vanishing point. */
     quad(292, 158, 346, 158, 535, 349, 105, 349,
-         restored ? BROWN : DARKGRAY, restored ? LIGHTBROWN : DARKGRAY);
+         restored ? BROWN : DARKGRAY, restored ? LIGHTRED : DARKGRAY);
     lineColor(319, 165, 220, 349, restored ? LIGHTRED : BLUE);
     lineColor(324, 165, 420, 349, restored ? LIGHTRED : BLUE);
 
     for (i = 0; i < 15; ++i) {
         z = 40 + i * 42;
         project3D(-420, 0, z, &sx, &sy, &scale);
-        project3D(420, 0, z, &ex, &ey, &es);
+        project3D(420, 0, z, &ex, &ey, &scale);
         lineColor(sx, sy, ex, ey, (i & 1) ?
                   (restored ? LIGHTGREEN : DARKGRAY) :
                   (restored ? GREEN : BLUE));
@@ -633,7 +631,7 @@ void drawGirl(int x, int y, int frame, int raised, int nature, int kneeling)
     quad(x - 8, headY + 17, x + 2, headY + 17,
          x + 8, skirtY - 2, x - 13, skirtY - 2,
          nature ? LIGHTGREEN : LIGHTRED, nature ? LIGHTCYAN : LIGHTMAGENTA);
-    lineColor(x + 10, headY + 20, x + 18, skirtY - 3, nature ? DARKGREEN : RED);
+    lineColor(x + 10, headY + 20, x + 18, skirtY - 3, nature ? GREEN : RED);
 
     /* Sleeves, arms, hands and legs. */
     lineColor(x - 9, headY + 20, x - 19, armY, LIGHTRED);
