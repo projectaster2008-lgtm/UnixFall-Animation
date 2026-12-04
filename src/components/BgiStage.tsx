@@ -129,9 +129,7 @@ export function BgiStage({
     const drawLoop = () => {
       const targetFrame = Math.floor(frameRef.current);
       if (targetFrame !== lastDrawnFrameRef.current && bufferRef.current && imageDataRef.current) {
-        if (edition === 'compact') {
-          renderCompactBgiFrame(bufferRef.current, targetFrame);
-        } else if (edition === 'compressed') {
+        if (edition === 'compressed') {
           renderCompressedBgiFrame(bufferRef.current, targetFrame);
         } else {
           renderBgiFrame(bufferRef.current, targetFrame);
@@ -148,7 +146,7 @@ export function BgiStage({
   }, [frameRef, edition]);
 
   return (
-    <section id="stage" aria-label="BGI animation stage" className="flex flex-col gap-4">
+    <section id="stage" aria-label={edition === 'compact' ? 'Cinematic 3D animation stage' : 'BGI animation stage'} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs text-[#8BA3CC]">
           <span className="font-medium">Browser animation</span>
@@ -290,6 +288,7 @@ export function BgiStage({
               ))}
             </div>
 
+            {edition !== 'compact' && (
             <button
               type="button"
               onClick={onToggleScanlines}
@@ -302,7 +301,8 @@ export function BgiStage({
             >
               <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
               CRT Scanlines
-            </button>
+         
+            )}   </button>
           </div>
         </div>
 
