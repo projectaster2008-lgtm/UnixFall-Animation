@@ -8,6 +8,7 @@ const WIDTH = 640;
 const HEIGHT = 350;
 const HORIZON = 158;
 const STAR_COUNT = 72;
+const TREE_DRAW_ORDER = [10, 9, 8, 11, 4, 2, 6, 0, 7, 3, 5, 1] as const;
 const TREE_LAYOUT = [
   [-390, 560, 160, 0], [-300, 440, 135, 1], [-190, 620, 180, 2],
   [-85, 510, 145, 0], [60, 680, 170, 1], [175, 470, 150, 2],
@@ -129,6 +130,11 @@ function drawSky(buf: BgiBuffer, frame: number, radiant: boolean): void {
   filledCircle(buf, 520, 62, 34, BgiColor.LIGHTGRAY);
   filledCircle(buf, 532, 54, 30, BgiColor.BLUE);
   ellipseLine(buf, 520, 62, 23, 23, BgiColor.LIGHTCYAN);
+  filledCircle(buf, 504, 53, 5, BgiColor.LIGHTBLUE);
+  filledCircle(buf, 503, 52, 3, BgiColor.DARKGRAY);
+  filledCircle(buf, 515, 72, 4, BgiColor.LIGHTBLUE);
+  filledCircle(buf, 514, 71, 2, BgiColor.DARKGRAY);
+  ellipseLine(buf, 528, 43, 4, 3, BgiColor.WHITE);
   filledCircle(buf, 520, 62, 3, BgiColor.WHITE);
 
   for (let i = 0; i < STAR_COUNT; i++) {
@@ -164,6 +170,44 @@ function drawMountains(buf: BgiBuffer, frame: number, radiant: boolean): void {
     const x = (i * 31 + Math.floor(frame / 3)) % 640;
     const y = 145 + (i * 7) % 25;
     buf.putpixel(x, py(y), radiant ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY);
+  }
+}
+
+
+function drawWaterStream(buf: BgiBuffer, frame: number, restored: boolean): void {
+  for (let i = 0; i < 7; i++) {
+    const y1 = 166 + i * 25;
+    const y2 = y1 + 27;
+    const c1 = 320 - i * 11 + wave(frame + i * 13, 2, 2 + i);
+    const c2 = 320 - (i + 1) * 11 + wave(frame + (i + 1) * 13, 2, 3 + i);
+    const w1 = 4 + i * 4;
+    const w2 = 4 + (i + 1) * 4;
+    polygon(buf, [
+      c1 - w1, y1, c1 + w1, y1, c2 + w2, y2, c2 - w2, y2,
+    ], restored ? BgiColor.CYAN : BgiColor.BLUE,
+    restored ? BgiColor.LIGHTBLUE : BgiColor.DARKGRAY);
+    line(buf, c1 - w1, y1, c2 - w2, y2,
+      restored ? BgiColor.LIGHTCYAN : BgiColor.LIGHTBLUE);
+    line(buf, c1 + w1, y1, c2 + w2, y2,
+      restored ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY);
+
+    for (let j = 0; j < 4; j++) {
+      const shimmer = (frame + i * 11 + j * 7) % 19;
+      if (shimmer < 14) {
+        const sx = c1 - w1 + 2 + ((j * 3 + Math.floor(frame / 4) + i) % (w1 * 2 - 3));
+        line(buf, sx, y1 + 4 + j * 4, sx + 2 + (j % 3), y1 + 4 + j * 4,
+          restored
+            ? (j % 2 ? BgiColor.WHITE : BgiColor.LIGHTCYAN)
+            : (j % 2 ? BgiColor.LIGHTBLUE : BgiColor.CYAN));
+      }
+    }
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const x = 250 + i * 7 + wave(frame + i * 9, 5, 3);
+    const y = 285 + i * 7;
+    ellipseLine(buf, x, y, 8 + i * 3, 2 + i,
+      restored ? BgiColor.LIGHTCYAN : BgiColor.LIGHTBLUE);
   }
 }
 
@@ -215,7 +259,7 @@ function drawGround(buf: BgiBuffer, frame: number, restored: boolean): void {
         restored ? BgiColor.LIGHTGRAY : BgiColor.DARKGRAY);
     }
   }
-  void frame;
+  drawWaterStream(buf, frame, restored);
 }
 
 function drawTree(
@@ -278,13 +322,39 @@ function drawFlower(buf: BgiBuffer, wx: number, wz: number, frame: number, color
   if ((frame + wx) % 17 < 3) star(buf, point.x + r * 2, point.y - r * 7, 2, BgiColor.WHITE);
 }
 
+
+function drawFern(buf: BgiBuffer, wx: number, wz: number, frame: number, restored: boolean): void {
+  const point = project3D(wx, 0, wz);
+  if (point.x < 4 || point.x > 636 || point.y < 166 || point.y > 348) return;
+  const stem = clamp(point.scale / 4, 4, 15);
+  const sway = wave(frame + wx, 5, 2 + stem / 6);
+  const leaf = restored ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY;
+  line(buf, point.x, point.y, point.x + sway, point.y - stem,
+    restored ? BgiColor.GREEN : BgiColor.BROWN);
+  for (let i = 0; i < 4; i++) {
+    const lift = stem * (i + 1) / 4;
+    const spread = stem * (4 - i) / 5;
+    line(buf, point.x + sway * i / 4, point.y - lift,
+      point.x - spread + sway, point.y - lift - spread / 2, leaf);
+    line(buf, point.x + sway * i / 4, point.y - lift,
+      point.x + spread + sway, point.y - lift - spread / 2, leaf);
+    if (point.scale > 34) {
+      filledCircle(buf, point.x - spread + sway, point.y - lift - spread / 2,
+        clamp(point.scale / 36, 1, 2), restored ? BgiColor.LIGHTCYAN : BgiColor.BROWN);
+      filledCircle(buf, point.x + spread + sway, point.y - lift - spread / 2,
+        clamp(point.scale / 36, 1, 2), leaf);
+    }
+  }
+  star(buf, point.x + sway, point.y - stem - 2, 1,
+    restored ? BgiColor.YELLOW : BgiColor.DARKGRAY);
+}
+
 function drawForest(buf: BgiBuffer, frame: number, restored: boolean, radiant: boolean): void {
   drawSky(buf, frame, radiant);
   drawMountains(buf, frame, radiant);
   drawGround(buf, frame, restored);
 
-  const treeOrder = [10, 9, 8, 11, 4, 2, 6, 0, 7, 3, 5, 1];
-  for (const index of treeOrder) {
+  for (const index of TREE_DRAW_ORDER) {
     const [x, z, height, kind] = TREE_LAYOUT[index];
     drawTree(buf, x, z, height, kind, restored, frame);
   }
@@ -307,6 +377,11 @@ function drawForest(buf: BgiBuffer, frame: number, restored: boolean, radiant: b
     }
   }
 
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 ? 1 : -1;
+    drawFern(buf, side * (92 + i * 15), 160 + i * 66, frame, restored);
+  }
+
   for (let i = 0; i < 34; i++) {
     const wx = (noise2(i, 31, 7) % 680) - 340;
     const wz = 120 + noise2(i * 5, 17, 91) % 620;
@@ -320,15 +395,61 @@ function drawForest(buf: BgiBuffer, frame: number, restored: boolean, radiant: b
       if (point.scale > 55 && i % 4 === 0) filledCircle(buf, point.x, y, 1, color);
     }
   }
+  drawForegroundCanopy(buf, frame, restored);
+}
+
+function drawForegroundCanopy(buf: BgiBuffer, frame: number, restored: boolean): void {
+  polygon(buf, [0, 142, 18, 154, 34, 202, 53, 258, 27, 316, 0, 337],
+    BgiColor.BLACK, BgiColor.DARKGRAY);
+  polygon(buf, [640, 136, 622, 153, 604, 207, 586, 264, 615, 318, 640, 338],
+    BgiColor.BLACK, BgiColor.DARKGRAY);
+  line(buf, 2, 322, 44, 278, BgiColor.BROWN);
+  line(buf, 18, 300, 71, 286, BgiColor.DARKGRAY);
+  line(buf, 638, 323, 598, 277, BgiColor.BROWN);
+  line(buf, 620, 301, 571, 286, BgiColor.DARKGRAY);
+  line(buf, 20, 184, 88 + wave(frame, 3, 4), 150, BgiColor.DARKGRAY);
+  line(buf, 620, 188, 548 + wave(frame + 11, 3, 4), 151, BgiColor.DARKGRAY);
+
+  for (let i = 0; i < 7; i++) {
+    const x = 18 + i * 8;
+    const y = 168 + i * 13;
+    line(buf, x, y, x + 34 + i * 2, y - 22, BgiColor.DARKGRAY);
+    line(buf, 622 - x, y + 4, 588 - i * 2, y - 20, BgiColor.DARKGRAY);
+    if (restored) {
+      const leaf = i % 2 ? BgiColor.LIGHTGREEN : BgiColor.GREEN;
+      filledCircle(buf, x + 28 + i * 2, y - 24, 4 + (i % 3), leaf);
+      filledCircle(buf, 592 - i * 2, y - 22, 4 + (i % 3), BgiColor.LIGHTGREEN);
+      line(buf, x + 23 + i * 2, y - 20, x + 34 + i * 2, y - 28, BgiColor.LIGHTCYAN);
+    } else {
+      line(buf, x + 30 + i * 2, y - 28, x + 38 + i * 2, y - 36, BgiColor.DARKGRAY);
+      line(buf, 590 - i * 2, y - 24, 582 - i * 2, y - 34, BgiColor.DARKGRAY);
+    }
+  }
+  if (restored) {
+    for (let i = 0; i < 6; i++) {
+      star(buf, 28 + i * 11, 218 + (i % 3) * 22, 1, BgiColor.YELLOW);
+      star(buf, 612 - i * 11, 220 + (i % 3) * 20, 1, BgiColor.LIGHTCYAN);
+    }
+  }
 }
 
 function lightBeam(buf: BgiBuffer, x: number, top: number, bottom: number, width: number, color: BgiColor, frame: number): void {
   const drift = wave(frame, 4, width / 4);
+  const midColor = color === BgiColor.LIGHTGREEN ? BgiColor.GREEN
+    : color === BgiColor.LIGHTCYAN ? BgiColor.LIGHTBLUE : BgiColor.DARKGRAY;
   polygon(buf, [
     x - width / 5 + drift, top, x + width / 5 + drift, top,
     x + width + drift, bottom, x - width + drift, bottom,
   ], color, color);
-  line(buf, x + drift, top, x + width / 2 + drift, bottom, BgiColor.LIGHTCYAN);
+  polygon(buf, [
+    x - width / 9 + drift, top, x + width / 9 + drift, top,
+    x + (width * 2) / 3 + drift, bottom, x - (width * 2) / 3 + drift, bottom,
+  ], midColor, midColor);
+  polygon(buf, [
+    x - 1 + drift, top, x + 1 + drift, top,
+    x + width / 4 + drift, bottom, x - width / 4 + drift, bottom,
+  ], BgiColor.LIGHTCYAN, BgiColor.LIGHTCYAN);
+  line(buf, x + drift, top, x + width / 2 + drift, bottom, BgiColor.WHITE);
 }
 
 function boy(buf: BgiBuffer, x: number, y: number, frame: number, fading: boolean, reaching: boolean): void {
@@ -368,6 +489,9 @@ function boy(buf: BgiBuffer, x: number, y: number, frame: number, fading: boolea
   line(buf, x + 10, headY + 18, x + (reaching ? 32 : 23), y - 15 - armLift, BgiColor.LIGHTBLUE);
   line(buf, x + (reaching ? 32 : 23), y - 15 - armLift,
     x + (reaching ? 38 : 28), y - 17 - armLift, BgiColor.LIGHTCYAN);
+  star(buf, x, y - 22, 3, fading ? BgiColor.LIGHTGRAY : BgiColor.YELLOW);
+  line(buf, x - 2, y - 9, x - 5, y + 4, fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
+  line(buf, x + 5, y - 9, x + 8, y + 2, fading ? BgiColor.DARKGRAY : BgiColor.LIGHTBLUE);
 
   if (fading) {
     for (let i = 0; i < 14; i++) {
@@ -425,6 +549,10 @@ function girl(
     line(buf, x + 8, skirtY - 1, x + 25, y + 12, BgiColor.BROWN);
   }
 
+  filledCircle(buf, x, headY + 22, 3, nature ? BgiColor.YELLOW : BgiColor.LIGHTMAGENTA);
+  line(buf, x - 15, skirtY - 2, x, skirtY + 2, nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTRED);
+  line(buf, x, skirtY + 2, x + 15, skirtY - 2, nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED);
+
   if (nature) {
     line(buf, x - 14, headY - 12, x - 23, headY - 25, BgiColor.LIGHTGREEN);
     line(buf, x, headY - 17, x, headY - 32, BgiColor.LIGHTGREEN);
@@ -433,6 +561,159 @@ function girl(
     particle(buf, x - 28, headY - 20, frame, BgiColor.LIGHTCYAN);
     particle(buf, x + 30, headY - 9, frame + 4, BgiColor.YELLOW);
   }
+}
+
+
+function depthUnit(value: number, scale: number): number {
+  return (value * scale) / 45;
+}
+
+function boyPerspective(
+  buf: BgiBuffer, wx: number, wz: number, frame: number,
+  fading: boolean, reaching: boolean
+): void {
+  const point = project3D(wx, 0, wz);
+  if (point.x < 28 || point.x > 612 || point.y < 160 || point.y > 342) return;
+  const unit = clamp(point.scale, 28, 58);
+  const headR = clamp(depthUnit(15, unit), 6, 19);
+  const headY = point.y - depthUnit(52, unit) + wave(frame, 8, depthUnit(2, unit));
+  const aura = depthUnit(30, unit) + frame % 5;
+
+  ellipseLine(buf, point.x, point.y + depthUnit(2, unit),
+    depthUnit(22, unit), depthUnit(5, unit), BgiColor.DARKGRAY);
+  ellipseLine(buf, point.x, point.y - depthUnit(25, unit),
+    aura + depthUnit(12, unit), depthUnit(45, unit),
+    fading ? BgiColor.DARKGRAY : BgiColor.BLUE);
+  if (!fading) {
+    ellipseLine(buf, point.x, point.y - depthUnit(25, unit), aura,
+      depthUnit(36, unit), BgiColor.LIGHTBLUE);
+    ellipseLine(buf, point.x, point.y - depthUnit(25, unit), aura - 4,
+      depthUnit(28, unit), BgiColor.LIGHTCYAN);
+  }
+
+  filledCircle(buf, point.x, headY, headR, fading ? BgiColor.LIGHTGRAY : BgiColor.LIGHTBLUE);
+  filledCircle(buf, point.x - depthUnit(2, unit), headY - depthUnit(4, unit),
+    depthUnit(11, unit), fading ? BgiColor.LIGHTGRAY : BgiColor.WHITE);
+  filledCircle(buf, point.x + depthUnit(4, unit), headY - depthUnit(10, unit),
+    depthUnit(8, unit), fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
+  filledCircle(buf, point.x - depthUnit(4, unit), headY, 1, BgiColor.BLACK);
+  filledCircle(buf, point.x + depthUnit(4, unit), headY, 1, BgiColor.BLACK);
+
+  polygon(buf, [
+    point.x - depthUnit(12, unit), headY + depthUnit(10, unit),
+    point.x + depthUnit(12, unit), headY + depthUnit(10, unit),
+    point.x + depthUnit(19, unit), point.y - depthUnit(7, unit),
+    point.x + depthUnit(9, unit), point.y - depthUnit(2, unit),
+    point.x, point.y + depthUnit(9, unit),
+    point.x - depthUnit(18, unit), point.y - depthUnit(4, unit),
+  ], fading ? BgiColor.DARKGRAY : BgiColor.LIGHTBLUE,
+  fading ? BgiColor.DARKGRAY : BgiColor.LIGHTCYAN);
+  quad(buf,
+    point.x - depthUnit(10, unit), headY + depthUnit(14, unit),
+    point.x - depthUnit(1, unit), headY + depthUnit(12, unit),
+    point.x - depthUnit(2, unit), point.y,
+    point.x - depthUnit(16, unit), point.y - depthUnit(4, unit),
+    fading ? BgiColor.LIGHTGRAY : BgiColor.LIGHTCYAN,
+    fading ? BgiColor.DARKGRAY : BgiColor.WHITE);
+  quad(buf,
+    point.x, headY + depthUnit(12, unit),
+    point.x + depthUnit(10, unit), headY + depthUnit(14, unit),
+    point.x + depthUnit(17, unit), point.y - depthUnit(6, unit),
+    point.x - depthUnit(2, unit), point.y,
+    fading ? BgiColor.DARKGRAY : BgiColor.BLUE,
+    fading ? BgiColor.DARKGRAY : BgiColor.LIGHTBLUE);
+
+  line(buf, point.x - depthUnit(9, unit), headY + depthUnit(17, unit),
+    point.x - depthUnit(23, unit), point.y - depthUnit(14, unit), BgiColor.LIGHTBLUE);
+  line(buf, point.x + depthUnit(9, unit), headY + depthUnit(17, unit),
+    point.x + depthUnit(reaching ? 33 : 22, unit),
+    point.y - depthUnit(reaching ? 22 : 14, unit), BgiColor.LIGHTBLUE);
+  if (!fading) star(buf, point.x, point.y - depthUnit(26, unit),
+    clamp(unit / 14, 2, 4), BgiColor.LIGHTCYAN);
+  if (fading) {
+    for (let i = 0; i < 10; i++) {
+      const px = point.x - depthUnit(23, unit) + (i * 7 + frame * 2) % depthUnit(48, unit);
+      const particleY = point.y - depthUnit(10, unit)
+        - ((frame * 2 + i * 13) % depthUnit(76, unit));
+      buf.putpixel(px, py(particleY), i % 2 ? BgiColor.LIGHTCYAN : BgiColor.WHITE);
+    }
+  }
+}
+
+function girlPerspective(
+  buf: BgiBuffer, wx: number, wz: number, frame: number,
+  raised: boolean, nature: boolean, kneeling: boolean
+): void {
+  const point = project3D(wx, 0, wz);
+  if (point.x < 28 || point.x > 612 || point.y < 160 || point.y > 342) return;
+  const unit = clamp(point.scale, 28, 58);
+  const headR = clamp(depthUnit(13, unit), 5, 17);
+  const headY = point.y - depthUnit(54, unit) + wave(frame, 6, depthUnit(2, unit));
+  const skirtY = point.y + depthUnit(kneeling ? 5 : 18, unit);
+  const armY = raised ? point.y - depthUnit(58, unit)
+    : kneeling ? point.y - depthUnit(2, unit) : point.y - depthUnit(15, unit);
+  const hairColor = nature ? BgiColor.LIGHTGREEN : BgiColor.BROWN;
+  const dressColor = nature ? BgiColor.GREEN : BgiColor.MAGENTA;
+
+  ellipseLine(buf, point.x, point.y + depthUnit(4, unit),
+    depthUnit(21, unit), depthUnit(5, unit), BgiColor.DARKGRAY);
+  if (nature) {
+    ellipseLine(buf, point.x, point.y - depthUnit(28, unit),
+      depthUnit(39, unit), depthUnit(56, unit), BgiColor.LIGHTGREEN);
+    ellipseLine(buf, point.x, point.y - depthUnit(28, unit),
+      depthUnit(31, unit), depthUnit(47, unit), BgiColor.LIGHTCYAN);
+  }
+  filledCircle(buf, point.x, headY - depthUnit(2, unit), headR + depthUnit(4, unit), hairColor);
+  filledCircle(buf, point.x - depthUnit(10, unit), headY + depthUnit(5, unit),
+    depthUnit(7, unit), hairColor);
+  filledCircle(buf, point.x + depthUnit(10, unit), headY + depthUnit(5, unit),
+    depthUnit(7, unit), hairColor);
+  filledCircle(buf, point.x, headY + 1, headR, BgiColor.LIGHTRED);
+  filledCircle(buf, point.x - depthUnit(4, unit), headY, 1, BgiColor.BLACK);
+  filledCircle(buf, point.x + depthUnit(4, unit), headY, 1, BgiColor.BLACK);
+
+  polygon(buf, [
+    point.x - depthUnit(9, unit), headY + depthUnit(13, unit),
+    point.x + depthUnit(9, unit), headY + depthUnit(13, unit),
+    point.x + depthUnit(22, unit), skirtY,
+    point.x - depthUnit(22, unit), skirtY,
+  ], dressColor, nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED);
+  quad(buf,
+    point.x - depthUnit(7, unit), headY + depthUnit(17, unit),
+    point.x + depthUnit(2, unit), headY + depthUnit(17, unit),
+    point.x + depthUnit(8, unit), skirtY - 2,
+    point.x - depthUnit(12, unit), skirtY - 2,
+    nature ? BgiColor.LIGHTGREEN : BgiColor.LIGHTRED,
+    nature ? BgiColor.LIGHTCYAN : BgiColor.LIGHTMAGENTA);
+  line(buf, point.x, headY + depthUnit(18, unit), point.x, skirtY - 1, BgiColor.YELLOW);
+  line(buf, point.x - depthUnit(8, unit), headY + depthUnit(19, unit),
+    point.x - depthUnit(18, unit), armY, BgiColor.LIGHTRED);
+  line(buf, point.x + depthUnit(8, unit), headY + depthUnit(19, unit),
+    point.x + depthUnit(18, unit), raised ? armY + depthUnit(8, unit) : armY,
+    BgiColor.LIGHTRED);
+  if (!kneeling) {
+    line(buf, point.x - depthUnit(7, unit), skirtY - 1,
+      point.x - depthUnit(10, unit), point.y + depthUnit(28, unit), BgiColor.BROWN);
+    line(buf, point.x + depthUnit(7, unit), skirtY - 1,
+      point.x + depthUnit(10, unit), point.y + depthUnit(28, unit), BgiColor.BROWN);
+  } else {
+    line(buf, point.x - depthUnit(7, unit), skirtY - 1,
+      point.x - depthUnit(23, unit), point.y + depthUnit(10, unit), BgiColor.BROWN);
+    line(buf, point.x + depthUnit(7, unit), skirtY - 1,
+      point.x + depthUnit(23, unit), point.y + depthUnit(10, unit), BgiColor.BROWN);
+  }
+  filledCircle(buf, point.x, headY + depthUnit(22, unit), 2,
+    nature ? BgiColor.YELLOW : BgiColor.LIGHTMAGENTA);
+  if (nature) {
+    line(buf, point.x - depthUnit(12, unit), headY - depthUnit(11, unit),
+      point.x - depthUnit(21, unit), headY - depthUnit(23, unit), BgiColor.LIGHTGREEN);
+    line(buf, point.x, headY - depthUnit(16, unit),
+      point.x, headY - depthUnit(31, unit), BgiColor.LIGHTGREEN);
+    line(buf, point.x + depthUnit(12, unit), headY - depthUnit(11, unit),
+      point.x + depthUnit(21, unit), headY - depthUnit(23, unit), BgiColor.LIGHTGREEN);
+    star(buf, point.x, headY - depthUnit(32, unit), 3, BgiColor.YELLOW);
+  }
+  if (raised) particle(buf, point.x, headY - depthUnit(38, unit), frame, BgiColor.LIGHTCYAN);
 }
 
 function butterfly(buf: BgiBuffer, x: number, y: number, frame: number, color: BgiColor): void {
@@ -565,21 +846,22 @@ function sceneTwo(buf: BgiBuffer, frame: number): void {
 }
 
 function sceneThree(buf: BgiBuffer, frame: number): void {
-  const x = 245 + wave(frame, 3, 80);
+  const worldX = -150 + (frame * 118) / 180;
+  const worldZ = 820 - (frame * 300) / 180;
   drawForest(buf, frame, false, false);
   for (let z = 0; z < 3; z++) lightBeam(buf, 120 + z * 190, 150, 294, 35, BgiColor.DARKGRAY, frame + z * 12);
   animals(buf, frame, false);
-  boy(buf, x, 286 + wave(frame, 7, 3), frame, false, false);
-  particle(buf, x - 45, 252, frame, BgiColor.LIGHTCYAN);
-  particle(buf, x + 43, 224, frame + 7, BgiColor.LIGHTBLUE);
+  boyPerspective(buf, worldX, worldZ, frame, false, false);
+  particle(buf, 300 + wave(frame, 5, 18), 215, frame, BgiColor.LIGHTCYAN);
+  particle(buf, 345 + wave(frame + 7, 4, 16), 196, frame + 7, BgiColor.LIGHTBLUE);
   caption(buf, 'He wanders through a world that has forgotten how to bloom.');
 }
 
 function sceneFour(buf: BgiBuffer, frame: number): void {
-  const girlX = 470 - frame / 2;
+  const girlWorldX = 190 - frame;
   drawForest(buf, frame, false, false);
-  boy(buf, 245, 287, frame, false, true);
-  girl(buf, girlX, 290, frame, false, false, false);
+  boyPerspective(buf, -62, 475, frame, false, true);
+  girlPerspective(buf, girlWorldX, 475, frame, false, false, false);
   butterfly(buf, 335 + wave(frame, 6, 28), 220, frame, BgiColor.LIGHTMAGENTA);
   lightBeam(buf, 455, 155, 287, 24, BgiColor.BLUE, frame);
   caption(buf, frame < 65 ? 'A second presence enters the moonlit clearing.' : 'GIRL:  Are you okay?');
@@ -587,12 +869,12 @@ function sceneFour(buf: BgiBuffer, frame: number): void {
 
 function sceneFive(buf: BgiBuffer, frame: number): void {
   drawForest(buf, frame, false, false);
-  if (frame < 145) boy(buf, 260, 287, frame, frame > 42, true);
-  girl(buf, 390, 290, frame, false, false, frame > 155);
+  if (frame < 145) boyPerspective(buf, -62, 475, frame, frame > 42, true);
+  girlPerspective(buf, 82, 475, frame, frame >= 65 && frame < 150, false, frame > 155);
   if (frame > 50) {
     for (let i = 0; i < 28; i++) {
-      const x = 260 + wave(frame + i * 7, 9, 40 + i);
-      const y = 260 - ((frame - 50) * 2 + i * 13) % 110;
+      const x = 285 + wave(frame + i * 7, 9, 34 + i);
+      const y = 242 - ((frame - 50) * 2 + i * 13) % 105;
       particle(buf, x, y, frame + i, i % 2 ? BgiColor.WHITE : BgiColor.LIGHTCYAN);
     }
   }
