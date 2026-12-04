@@ -1,6 +1,6 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, PerformanceMonitor, Sparkles, useTexture } from '@react-three/drei';
 import { Bloom, EffectComposer, SSAO, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
@@ -313,11 +313,12 @@ function ForestWorld({ frameRef, isMobile }: CinematicSceneProps & { isMobile: b
 }
 
 function AdaptivePerformance() {
+  const setDpr = useThree((state) => state.setDpr);
   return (
     <PerformanceMonitor
       flipflops={3}
-      onDecline={() => undefined}
-      onIncline={() => undefined}
+      onDecline={() => setDpr(1)}
+      onIncline={() => setDpr(1.35)}
     />
   );
 }
