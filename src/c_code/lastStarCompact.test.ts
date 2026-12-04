@@ -116,3 +116,29 @@ int cprintf(const char *format, ...);
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('cinematic C world keeps painter order global and arithmetic safe for Turbo C integers', () => {
+  const orderIndex = COMPACT_SOURCE.indexOf('static const int TREE_DRAW_ORDER[TREE_COUNT]');
+  const groundIndex = COMPACT_SOURCE.indexOf('void drawGroundPlane(');
+  const forestIndex = COMPACT_SOURCE.indexOf('void drawForest(');
+
+  assert.ok(orderIndex >= 0, 'Painter order must be shared by the scene renderer');
+  assert.ok(orderIndex < groundIndex, 'Painter order must be declared at file scope');
+  assert.ok(forestIndex > groundIndex, 'Forest renderer should follow the ground renderer');
+  assert.ok(COMPACT_SOURCE.includes('(long)wx * (long)k'), 'Projection must use a wide intermediate');
+  assert.ok(COMPACT_SOURCE.includes('(unsigned long)x * 374761393UL'), 'Procedural noise must use defined unsigned wraparound');
+});
+
+test('cinematic C adds depth-aware characters and a textured reflective forest stream', () => {
+  for (const token of [
+    'void drawWaterStream(int frame, int restored)',
+    'void drawFern3D(int wx, int wz, int frame, int restored)',
+    'void drawBoyPerspective(int wx, int wz, int frame, int fading, int reaching)',
+    'void drawGirlPerspective(int wx, int wz, int frame, int raised, int nature, int kneeling)',
+    'drawWaterStream(frame, restored)',
+    'drawBoyPerspective(',
+    'drawGirlPerspective(',
+  ]) {
+    assert.ok(COMPACT_SOURCE.includes(token), `Expected cinematic feature: ${token}`);
+  }
+});
