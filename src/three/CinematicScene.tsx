@@ -45,6 +45,15 @@ function ForestFloor() {
 }
 
 function ForestInstances() {
+  const barkTextures = useTexture({
+    map: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_diff_1k.jpg',
+    normalMap: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_nor_gl_1k.jpg',
+    roughnessMap: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_rough_1k.jpg',
+  });
+  barkTextures.map.colorSpace = THREE.SRGBColorSpace;
+  barkTextures.map.wrapS = barkTextures.map.wrapT = THREE.RepeatWrapping;
+  barkTextures.normalMap.wrapS = barkTextures.normalMap.wrapT = THREE.RepeatWrapping;
+  barkTextures.roughnessMap.wrapS = barkTextures.roughnessMap.wrapT = THREE.RepeatWrapping;
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
@@ -116,7 +125,7 @@ function ForestInstances() {
     <group>
       <instancedMesh ref={trunks} args={[undefined, undefined, trees.trunkMatrices.length]} castShadow receiveShadow>
         <cylinderGeometry args={[0.28, 0.42, 1, 12, 2]} />
-        <meshStandardMaterial color="#40352b" roughness={0.94} />
+        <meshStandardMaterial map={barkTextures.map} normalMap={barkTextures.normalMap} roughnessMap={barkTextures.roughnessMap} roughness={0.94} />
       </instancedMesh>
       <instancedMesh ref={crowns} args={[undefined, undefined, trees.crownMatrices.length]} castShadow>
         <sphereGeometry args={[1, 24, 18]} />
