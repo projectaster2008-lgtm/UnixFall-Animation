@@ -961,7 +961,9 @@ void drawGirlPerspective(int wx, int wz, int frame, int raised, int nature, int 
          nature ? LIGHTGREEN : LIGHTRED, nature ? LIGHTCYAN : LIGHTMAGENTA);
     lineColor(x, headY + depthUnit(18, unit), x, skirtY - 1, YELLOW);
     lineColor(x - depthUnit(8, unit), headY + depthUnit(19, unit),
-              x - depthUnit(18, unit), armY, LIGHTRED);
+              raised ? x - depthUnit(52, unit) : x - depthUnit(18, unit),
+              raised ? groundY - depthUnit(22, unit) : armY,
+              raised ? LIGHTCYAN : LIGHTRED);
     lineColor(x + depthUnit(8, unit), headY + depthUnit(19, unit),
               x + depthUnit(18, unit), raised ? armY + depthUnit(8, unit) : armY,
               LIGHTRED);
@@ -1160,7 +1162,7 @@ void sceneTwo(int frame)
 void sceneThree(int frame)
 {
     int worldX = -150 + (frame * 118) / 180;
-    int worldZ = 820 - (frame * 300) / 180;
+    int worldZ = 820 - (int)(((long)frame * 300L) / 180L);
     int z;
     drawForest(frame, 0, 0);
     for (z = 0; z < 3; ++z)
