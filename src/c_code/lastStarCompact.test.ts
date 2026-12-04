@@ -148,3 +148,27 @@ test('cinematic C adds depth-aware characters and a textured reflective forest s
     assert.ok(COMPACT_SOURCE.includes(token), `Expected cinematic feature: ${token}`);
   }
 });
+
+test('cinematic Compact edition keeps atmospheric depth and foreground material layers', () => {
+  for (const token of [
+    'void drawAtmosphericMist(int frame, int restored)',
+    'void drawGroundRelics(int frame, int restored)',
+    'void drawTreeRoots(int x, int y, int scale, int kind, int restored)',
+    'drawAtmosphericMist(frame, restored)',
+    'drawGroundRelics(frame, restored)',
+    'drawTreeRoots(x, y, scale, kind, alive)',
+  ]) {
+    assert.ok(COMPACT_SOURCE.includes(token), `Expected immersive rendering layer: ${token}`);
+  }
+});
+
+test('cinematic Compact character pass keeps expressive faces and layered garment construction', () => {
+  for (const token of [
+    '/* Faceted hair silhouette and moon-facing fringe. */',
+    '/* Eye glints, cheek planes and the small star at the heart. */',
+    '/* Leaf crown, long hair ribbons and layered nature halo. */',
+    '/* Bodice, sash and individual skirt folds. */',
+  ]) {
+    assert.ok(COMPACT_SOURCE.includes(token), `Expected character design detail: ${token}`);
+  }
+});
