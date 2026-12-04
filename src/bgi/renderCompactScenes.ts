@@ -280,6 +280,14 @@ function drawTree(
   ], BgiColor.BROWN, BgiColor.DARKGRAY);
   line(buf, base.x - trunkW / 2, base.y - 2, topX - trunkW / 3, topY + crown / 2, BgiColor.LIGHTRED);
   line(buf, base.x + trunkW / 2, base.y - 2, topX + trunkW / 3, topY + crown / 2, BgiColor.DARKGRAY);
+  if (base.scale > 34) {
+    for (let bark = 0; bark < 4; bark++) {
+      const barkY = base.y - 8 - bark * (height / 11);
+      const barkX = base.x - trunkW / 2 + (bark % 2) * trunkW;
+      line(buf, barkX, barkY, barkX + (kind === 1 ? 2 : -2), barkY - 5,
+        bark % 2 ? BgiColor.BROWN : BgiColor.LIGHTRED);
+    }
+  }
   line(buf, topX, topY + crown, topX - side * crown, topY + crown * 2, BgiColor.BROWN);
   line(buf, topX, topY + crown * 2, topX + side * crown, topY + crown * 3, BgiColor.BROWN);
 
@@ -294,7 +302,10 @@ function drawTree(
       filledCircle(buf, topX + crown / 2, topY + crown / 2, crown, BgiColor.LIGHTGREEN);
       filledCircle(buf, topX, topY - crown / 3, crown, BgiColor.LIGHTGREEN);
       filledCircle(buf, topX - crown / 3, topY + crown / 3, crown / 2, BgiColor.LIGHTCYAN);
-      ellipseLine(buf, topX, topY + crown / 3, crown, crown, BgiColor.DARKGRAY);
+      filledCircle(buf, topX - crown / 4, topY + crown / 5, crown / 2, BgiColor.LIGHTGREEN);
+      ellipseLine(buf, topX, topY + crown / 3, crown, crown, BgiColor.GREEN);
+      line(buf, topX - crown / 2, topY + crown / 2,
+        topX + crown / 2, topY + crown, BgiColor.DARKGRAY);
     }
     line(buf, topX - crown / 2, topY, topX - crown, topY + crown, BgiColor.LIGHTCYAN);
     if (base.scale > 48) {
