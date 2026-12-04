@@ -433,7 +433,7 @@ void drawTree3D(int wx, int wz, int height, int kind, int alive, int frame)
             filledCircle(topX + crown / 2, topY + crown / 2, crown, leaf);
             filledCircle(topX, topY - crown / 3, crown, LIGHTGREEN);
             filledCircle(topX - crown / 3, topY + crown / 3, crown / 2, LIGHTCYAN);
-            ellipseLine(topX, topY + crown / 3, crown, crown, DARKGREEN);
+            ellipseLine(topX, topY + crown / 3, crown, crown, GREEN);
         }
         lineColor(topX - crown / 2, topY, topX - crown, topY + crown,
                   LIGHTCYAN);
