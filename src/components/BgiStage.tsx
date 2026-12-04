@@ -182,7 +182,7 @@ export function BgiStage({
       {/* Shared 4:3 stage. Compact uses WebGL; Original and Compressed keep the BGI canvas. */}
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
         {edition === 'compact' ? (
-          <CinematicScene frameRef={frameRef} />
+          <CinematicScene frameRef={frameRef} frame={frame} isPlaying={isPlaying} />
         ) : (
           <>
             <canvas
