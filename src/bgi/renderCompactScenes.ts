@@ -586,7 +586,7 @@ function sceneFour(buf: BgiBuffer, frame: number): void {
 
 function sceneFive(buf: BgiBuffer, frame: number): void {
   drawForest(buf, frame, false, false);
-  boy(buf, 260, 287, frame, frame > 42, true);
+  if (frame < 145) boy(buf, 260, 287, frame, frame > 42, true);
   girl(buf, 390, 290, frame, false, false, frame > 155);
   if (frame > 50) {
     for (let i = 0; i < 28; i++) {
