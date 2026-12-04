@@ -859,7 +859,7 @@ void sceneFive(int frame)
     int fade = frame > 42;
     int i;
     drawForest(frame, 0, 0);
-    drawBoy(260, 287, frame, fade, 1);
+    if (frame < 145) drawBoy(260, 287, frame, fade, 1);
     drawGirl(390, 290, frame, 0, 0, frame > 155);
     if (frame > 50) {
         for (i = 0; i < 28; ++i) {
