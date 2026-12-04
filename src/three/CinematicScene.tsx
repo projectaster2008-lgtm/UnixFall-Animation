@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, Environment, Sparkles, useTexture } from '@react-three/drei';
+import { ContactShadows, Environment, PerformanceMonitor, Sparkles, useTexture } from '@react-three/drei';
 import { Bloom, EffectComposer, SSAO, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { getTimelineEntryAtFrame } from '../animation/timeline';
@@ -107,11 +107,14 @@ function ForestInstances() {
       trunk.updateMatrix();
       trunkMatrices.push(trunk.matrix.clone());
 
-      crown.position.set(x, height + 0.15, z);
-      crown.rotation.set(0, rotation, 0);
-      crown.scale.set(width * 1.05, height * 0.42, width * 0.9);
-      crown.updateMatrix();
-      crownMatrices.push(crown.matrix.clone());
+      for (let cluster = 0; cluster < 3; cluster += 1) {
+        const offset = cluster - 1;
+        crown.position.set(x + offset * width * 0.34, height + 0.12 - Math.abs(offset) * 0.16, z + (cluster === 1 ? width * 0.2 : -width * 0.12));
+        crown.rotation.set(0, rotation + cluster * 0.7, 0);
+        crown.scale.set(width * (0.78 + cluster * 0.04), height * (0.29 + cluster * 0.015), width * 0.72);
+        crown.updateMatrix();
+        crownMatrices.push(crown.matrix.clone());
+      }
     }
     return { trunkMatrices, crownMatrices };
   }, [placementData]);
@@ -149,11 +152,11 @@ function ForestInstances() {
   return (
     <group>
       <instancedMesh ref={trunks} args={[undefined, undefined, trees.trunkMatrices.length]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.28, 0.42, 1, 12, 2]} />
+        <cylinderGeometry args={[0.28, 0.42, 1, 18, 3]} />
         <meshStandardMaterial map={barkTextures.map} normalMap={barkTextures.normalMap} roughnessMap={barkTextures.roughnessMap} roughness={0.94} />
       </instancedMesh>
       <instancedMesh ref={crowns} args={[undefined, undefined, trees.crownMatrices.length]} castShadow>
-        <sphereGeometry args={[1, 24, 18]} />
+        <sphereGeometry args={[1, 28, 22]} />
         <meshStandardMaterial color="#173b2d" roughness={0.88} />
       </instancedMesh>
       <instancedMesh ref={rocks} args={[undefined, undefined, rockMatrices.length]} castShadow receiveShadow>
@@ -278,7 +281,7 @@ function SceneDirector({ frameRef }: CinematicSceneProps) {
   );
 }
 
-function ForestWorld({ frameRef }: CinematicSceneProps) {
+function ForestWorld({ frameRef, isMobile }: CinematicSceneProps & { isMobile: boolean }) {
   return (
     <>
       <color attach="background" args={['#101b19']} />
@@ -291,8 +294,8 @@ function ForestWorld({ frameRef }: CinematicSceneProps) {
         intensity={2.2}
         color="#ffe4b7"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={isMobile ? 512 : 1024}
+        shadow-mapSize-height={isMobile ? 512 : 1024}
         shadow-camera-far={45}
         shadow-camera-left={-20}
         shadow-camera-right={20}
@@ -309,13 +312,32 @@ function ForestWorld({ frameRef }: CinematicSceneProps) {
   );
 }
 
+function AdaptivePerformance() {
+  return (
+    <PerformanceMonitor
+      flipflops={3}
+      onDecline={() => undefined}
+      onIncline={() => undefined}
+    />
+  );
+}
+
 export function CinematicScene({ frameRef }: CinematicSceneProps) {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 768px)');
+    const update = () => setIsMobile(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
   return (
     <SceneErrorBoundary>
     <div className="absolute inset-0" data-testid="cinematic-3d-stage">
       <Canvas
         shadows
-        dpr={[1, 1.5]}
+        dpr={isMobile ? [1, 1.15] : [1, 1.5]}
         camera={{ position: [0, 4.3, 11.8], fov: 44, near: 0.1, far: 100 }}
         gl={{ antialias: true, powerPreference: 'high-performance', alpha: false }}
         onCreated={({ gl, scene }) => {
@@ -327,9 +349,10 @@ export function CinematicScene({ frameRef }: CinematicSceneProps) {
         fallback={<div className="flex h-full items-center justify-center bg-[#101b19] text-sm text-[#c7d7c8]">3D preview is unavailable on this browser.</div>}
       >
         <Suspense fallback={null}>
-          <ForestWorld frameRef={frameRef} />
+          <AdaptivePerformance />
+          <ForestWorld frameRef={frameRef} isMobile={isMobile} />
           <EffectComposer enableNormalPass multisampling={0}>
-            <SSAO radius={0.16} intensity={10} />
+            {!isMobile && <SSAO radius={0.16} intensity={10} />}
             <Bloom intensity={0.42} luminanceThreshold={0.82} luminanceSmoothing={0.24} mipmapBlur />
             <Vignette eskil={false} offset={0.22} darkness={0.72} />
           </EffectComposer>
