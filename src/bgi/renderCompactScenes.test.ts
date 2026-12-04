@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { BgiBuffer } from './BgiBuffer';
 import { BGI_PALETTE_RGB, BgiColor } from '../animation/timeline';
 import {
@@ -103,4 +104,28 @@ test('compact finale exposes the reflective stream in the lower forest compositi
     reflectivePixels > 20,
     `The finale should show a visible moonlit stream, found ${reflectivePixels} reflective pixels`
   );
+});
+
+const COMPACT_RENDERER_SOURCE = fs.readFileSync(
+  new URL('./renderCompactScenes.ts', import.meta.url),
+  'utf8'
+);
+
+test('browser Compact renderer mirrors the cinematic C atmosphere and material passes', () => {
+  for (const token of [
+    'function drawAtmosphericMist(',
+    'function drawGroundRelics(',
+    'function drawTreeRoots(',
+    'drawAtmosphericMist(buf, frame, restored)',
+    'drawGroundRelics(buf, frame, restored)',
+    'drawTreeRoots(buf, base.x, base.y, base.scale, kind, alive)',
+    '/* Faceted hair silhouette and moon-facing fringe. */',
+    '/* Eye glints, cheek planes and the small star at the heart. */',
+    '/* Leaf crown, long hair ribbons and layered nature halo. */',
+    '/* Bodice, sash and individual skirt folds. */',
+    'Math.trunc(50000 / (500 + z))',
+    '^ Math.imul(y | 0, 668265263)',
+  ]) {
+    assert.ok(COMPACT_RENDERER_SOURCE.includes(token), `Expected browser parity feature: ${token}`);
+  }
 });
