@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,7 +21,7 @@ import { BgiBuffer } from '../bgi/BgiBuffer';
 import { renderBgiFrame } from '../bgi/renderScenes';
 import { renderCompressedBgiFrame } from '../bgi/renderCompressedScenes';
 import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
-import { CinematicScene } from '../three/CinematicScene';
+const CinematicScene = lazy(() => import('../three/CinematicScene').then((module) => ({ default: module.CinematicScene })));
 
 export type AnimationEdition = 'original' | 'compact' | 'compressed';
 
@@ -182,7 +182,7 @@ export function BgiStage({
       {/* Shared 4:3 stage. Compact uses WebGL; Original and Compressed keep the BGI canvas. */}
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
         {edition === 'compact' ? (
-          <CinematicScene frameRef={frameRef} frame={frame} isPlaying={isPlaying} />
+          <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-[#101b19] text-sm text-[#c7d7c8]">Preparing cinematic scene…</div>}><CinematicScene frameRef={frameRef} frame={frame} isPlaying={isPlaying} /></Suspense>
         ) : (
           <>
             <canvas
