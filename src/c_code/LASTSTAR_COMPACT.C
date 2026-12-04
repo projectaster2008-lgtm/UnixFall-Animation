@@ -147,7 +147,7 @@ void project3D(int wx, int wy, int wz, int *sx, int *sy, int *scale)
     k = 50000 / (500 + wz);
     *scale = k;
     *sx = 320 + (wx * k) / 100;
-    *sy = HORIZON + (wz * 210) / 1000 - (wy * k) / 100;
+    *sy = HORIZON + ((900 - wz) * 210) / 1000 - (wy * k) / 100;
 }
 
 int findBGIPath(char *path)
@@ -337,6 +337,7 @@ void drawMountains(int frame, int radiant)
 
 void drawGroundPlane(int frame, int restored)
 {
+    static int treeOrder[TREE_COUNT] = { 10, 9, 8, 11, 4, 2, 6, 0, 7, 3, 5, 1 };
     int i, x, z, sx, sy, scale, ex, ey;
     int ground[8] = { 0, 158, 639, 158, 639, 349, 0, 349 };
     polygon(4, ground, restored ? GREEN : BLACK, restored ? GREEN : DARKGRAY);
@@ -356,7 +357,7 @@ void drawGroundPlane(int frame, int restored)
     lineColor(324, 165, 420, 349, restored ? LIGHTRED : BLUE);
 
     for (i = 0; i < 15; ++i) {
-        z = 40 + i * 42;
+        z = 880 - i * 40;
         project3D(-420, 0, z, &sx, &sy, &scale);
         project3D(420, 0, z, &ex, &ey, &scale);
         lineColor(sx, sy, ex, ey, (i & 1) ?
@@ -477,7 +478,7 @@ void drawForest(int frame, int restored, int radiant)
 
     /* Far silhouettes first, foreground trees last: actual depth layering. */
     for (i = 0; i < TREE_COUNT; ++i) {
-        int idx = TREE_COUNT - 1 - i;
+        int idx = treeOrder[i];
         drawTree3D(trees[idx].x, trees[idx].z, trees[idx].height,
                    trees[idx].kind, restored, frame);
     }
