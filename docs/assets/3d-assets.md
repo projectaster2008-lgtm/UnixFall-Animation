@@ -5,7 +5,7 @@ The Compact cinematic renderer uses the following public-domain (CC0) asset sour
 | Asset | Source | Intended use | Maps |
 |---|---|---|---|
 | Forest Ground 01 | https://polyhaven.com/a/forrest_ground_01 | Leaf litter, soil, moss, roots | Diffuse, OpenGL normal, roughness, AO, optional displacement |
-| Forest Floor | https://polyhaven.com/a/forest_floor | Dry path and undergrowth variation | Diffuse, OpenGL normal, roughness, AO |
+| Tree Bark 03 | https://polyhaven.com/a/tree_bark_03 | Instanced tree trunks | Diffuse, OpenGL normal, roughness, AO |\n| Forest Floor | https://polyhaven.com/a/forest_floor | Dry path and undergrowth variation | Diffuse, OpenGL normal, roughness, AO |
 | Rock 064 | https://ambientcg.com/view?id=Rock064 | Mossy woodland stones | Base color, normal, roughness, AO |
 | Forest Slope HDRI | https://polyhaven.com/a/forest_slope | Main soft forest environment lighting | HDRI |
 | Mossy Forest HDRI | https://polyhaven.com/a/mossy_forest | Alternate cool woodland lighting | HDRI |
