@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { BgiBuffer } from './BgiBuffer';
 import { BGI_PALETTE_RGB, BgiColor } from '../animation/timeline';
 import {
@@ -106,7 +106,7 @@ test('compact finale exposes the reflective stream in the lower forest compositi
   );
 });
 
-const COMPACT_RENDERER_SOURCE = fs.readFileSync(
+const COMPACT_RENDERER_SOURCE = readFileSync(
   new URL('./renderCompactScenes.ts', import.meta.url),
   'utf8'
 );
