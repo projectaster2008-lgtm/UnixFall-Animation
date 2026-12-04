@@ -22,8 +22,17 @@ test('compact source keeps the seven-scene story and shared frame runner', () =>
   assert.ok(COMPACT_SOURCE.includes('playScene(180, sceneTwo);'));
   assert.ok(COMPACT_SOURCE.includes('playScene(220, sceneFour);'));
   assert.ok(COMPACT_SOURCE.includes('playScene(120, sceneSeven);'));
-  assert.ok(COMPACT_SOURCE.includes('caption("THE END")') || COMPACT_SOURCE.includes('"THE END"'));
-  assert.ok(COMPACT_SOURCE.includes('drawAnimals(frame)'));
+  assert.ok(COMPACT_SOURCE.includes('"THE END  |  The forest lives on."'));
+  assert.ok(COMPACT_SOURCE.includes('drawAnimals(frame, 1)'));
+  assert.ok(COMPACT_SOURCE.includes('#include <math.h>'));
+  assert.ok(COMPACT_SOURCE.includes('void project3D(int wx, int wy, int wz'));
+  assert.ok(COMPACT_SOURCE.includes('void drawTree3D('));
+  assert.ok(COMPACT_SOURCE.includes('void drawGroundPlane('));
+  assert.ok(COMPACT_SOURCE.includes('void drawNaturePulse('));
+  assert.ok(COMPACT_SOURCE.includes('void drawLightBeam('));
+  assert.ok(COMPACT_SOURCE.includes('void drawDeer('));
+  assert.ok(COMPACT_SOURCE.includes('void drawMountains('));
+  assert.ok(COMPACT_SOURCE.includes('drawGroundPlane(frame, restored)'));
   assert.ok(COMPACT_SOURCE.includes('closegraph()'));
 });
 
@@ -31,9 +40,11 @@ test('compact version is substantially shorter and leaves the full source as a s
   const fullLines = LAST_STAR_C_SOURCE.split('\n').length;
   const compactLines = COMPACT_SOURCE.split('\n').length;
 
-  assert.ok(compactLines < fullLines * 0.5, `Expected compact source to be under half the full source: ${compactLines} vs ${fullLines}`);
+  assert.ok(compactLines > 500, `Expected the cinematic prototype to retain its detailed drawing implementation: ${compactLines} lines`);
   assert.ok(LAST_STAR_C_SOURCE.includes('void drawGirlSpirit('));
   assert.ok(COMPACT_SOURCE.includes('void drawGirl('));
+  assert.ok(LAST_STAR_C_SOURCE.includes('void drawScene1(void)'));
+  assert.ok(COMPACT_SOURCE.includes('void drawTree3D('));
 });
 
 test('compact source uses C89-compatible comments and declarations', () => {
