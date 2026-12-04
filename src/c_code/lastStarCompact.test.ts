@@ -96,6 +96,7 @@ void outtextxy(int x, int y, char *message);
     fs.writeFileSync(path.join(tempDir, 'conio.h'), `
 int kbhit(void);
 int getch(void);
+void clrscr(void);
 int cprintf(const char *format, ...);
 `);
     fs.writeFileSync(path.join(tempDir, 'dos.h'), 'void delay(unsigned ms);\n');
