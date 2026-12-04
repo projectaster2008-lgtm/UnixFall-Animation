@@ -22,6 +22,7 @@ import { renderBgiFrame } from '../bgi/renderScenes';
 import { renderCompactBgiFrame } from '../bgi/renderCompactScenes';
 import { renderCompressedBgiFrame } from '../bgi/renderCompressedScenes';
 import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
+import { CinematicScene } from '../three/CinematicScene';
 
 export type AnimationEdition = 'original' | 'compact' | 'compressed';
 
@@ -110,6 +111,7 @@ export function BgiStage({
 
   // Draw the current BGI frame cleanly without triggering React re-renders
   useEffect(() => {
+    if (edition === 'compact') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -151,7 +153,7 @@ export function BgiStage({
         <div className="flex items-center gap-2 text-xs text-[#8BA3CC]">
           <span className="font-medium">Browser animation</span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono text-[#C8DCFF]">{LAST_STAR_C_SOURCES[edition].filename}</span>
+          <span className="font-mono text-[#C8DCFF]">{edition === 'compact' ? 'Cinematic 3D · PBR forest' : LAST_STAR_C_SOURCES[edition].filename}</span>
         </div>
         <div role="group" aria-label="Choose animation edition" className="flex items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
           <button
@@ -180,33 +182,36 @@ export function BgiStage({
           </button>
         </div>
       </div>
-      {/* 640x480 Moonlight Display Frame */}
-      <div className="relative overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
-        <canvas
-          ref={canvasRef}
-          width={BGI_WIDTH}
-          height={BGI_HEIGHT}
-          data-testid="bgi-canvas"
-          data-edition={edition}
-          className="bgi-canvas block w-full aspect-[4/3] bg-black"
-        />
-        {!isPlaying && frame === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="inline-flex items-center gap-2.5 rounded-xl border border-[#93B8F7]/50 bg-[#0D1426]/90 px-5 py-3 text-sm font-semibold text-[#E6EEFF] shadow-[0_0_24px_rgba(124,166,232,0.22)] hover:border-[#C8DCFF] hover:bg-[#172442] transition-colors cursor-pointer"
-            >
-              <Play className="h-4 w-4 fill-current text-[#C8DCFF]" aria-hidden="true" />
-              Play Animation
-            </button>
-          </div>
-        )}
-        {scanlines && (
-          <div
-            aria-hidden="true"
-            className="crt-scanlines pointer-events-none absolute inset-0 opacity-55"
-          />
+      {/* Shared 4:3 stage. Compact uses WebGL; Original and Compressed keep the BGI canvas. */}
+      <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
+        {edition === 'compact' ? (
+          <CinematicScene frameRef={frameRef} />
+        ) : (
+          <>
+            <canvas
+              ref={canvasRef}
+              width={BGI_WIDTH}
+              height={BGI_HEIGHT}
+              data-testid="bgi-canvas"
+              data-edition={edition}
+              className="bgi-canvas block h-full w-full bg-black"
+            />
+            {!isPlaying && frame === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <button
+                  type="button"
+                  onClick={onTogglePlay}
+                  className="inline-flex items-center gap-2.5 rounded-xl border border-[#93B8F7]/50 bg-[#0D1426]/90 px-5 py-3 text-sm font-semibold text-[#E6EEFF] shadow-[0_0_24px_rgba(124,166,232,0.22)] hover:border-[#C8DCFF] hover:bg-[#172442] transition-colors cursor-pointer"
+                >
+                  <Play className="h-4 w-4 fill-current text-[#C8DCFF]" aria-hidden="true" />
+                  Play Animation
+                </button>
+              </div>
+            )}
+            {scanlines && (
+              <div aria-hidden="true" className="crt-scanlines pointer-events-none absolute inset-0 opacity-55" />
+            )}
+          </>
         )}
       </div>
 
