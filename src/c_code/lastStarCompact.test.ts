@@ -131,7 +131,7 @@ test('cinematic C world keeps painter order global and arithmetic safe for Turbo
 });
 
 test('farewell pose reaches toward the fading boy rather than lifting both arms', () => {
-  assert.ok(COMPACT_SOURCE.includes('x - depthUnit(36, unit)'), 'The girl should extend her left arm toward the boy');
+  assert.ok(COMPACT_SOURCE.includes('x - depthUnit(52, unit)'), 'The girl should extend her left arm toward the boy');
   assert.ok(COMPACT_SOURCE.includes('groundY - depthUnit(22, unit)'), 'The reaching hand should remain in front of her');
 });
 
