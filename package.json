@@ -5,19 +5,24 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
+    "build:wasm": "node scripts/build-world-wasm.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/animation/timeline.test.ts src/bgi/BgiBuffer.test.ts src/c_code/lastStarCSource.test.ts src/c_code/lastStarCompact.test.ts src/bgi/renderCompactScenes.test.ts"
+    "test": "tsx --test src/animation/timeline.test.ts src/bgi/BgiBuffer.test.ts src/c_code/lastStarCSource.test.ts src/c_code/lastStarCompact.test.ts src/bgi/renderCompactScenes.test.ts src/three/sceneProgress.test.ts src/wasm/worldGenerator.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "three": "^0.187.0",
     "vite": "^8.3.0",
     "express": "^4.21.2",
     "dotenv": "^17.2.3",
@@ -27,6 +32,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",

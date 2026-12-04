@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,9 +19,9 @@ import {
 } from '../animation/timeline';
 import { BgiBuffer } from '../bgi/BgiBuffer';
 import { renderBgiFrame } from '../bgi/renderScenes';
-import { renderCompactBgiFrame } from '../bgi/renderCompactScenes';
 import { renderCompressedBgiFrame } from '../bgi/renderCompressedScenes';
 import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
+const CinematicScene = lazy(() => import('../three/CinematicScene').then((module) => ({ default: module.CinematicScene })));
 
 export type AnimationEdition = 'original' | 'compact' | 'compressed';
 
@@ -110,6 +110,7 @@ export function BgiStage({
 
   // Draw the current BGI frame cleanly without triggering React re-renders
   useEffect(() => {
+    if (edition === 'compact') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -127,9 +128,7 @@ export function BgiStage({
     const drawLoop = () => {
       const targetFrame = Math.floor(frameRef.current);
       if (targetFrame !== lastDrawnFrameRef.current && bufferRef.current && imageDataRef.current) {
-        if (edition === 'compact') {
-          renderCompactBgiFrame(bufferRef.current, targetFrame);
-        } else if (edition === 'compressed') {
+        if (edition === 'compressed') {
           renderCompressedBgiFrame(bufferRef.current, targetFrame);
         } else {
           renderBgiFrame(bufferRef.current, targetFrame);
@@ -146,12 +145,12 @@ export function BgiStage({
   }, [frameRef, edition]);
 
   return (
-    <section id="stage" aria-label="BGI animation stage" className="flex flex-col gap-4">
+    <section id="stage" aria-label={edition === 'compact' ? 'Cinematic 3D animation stage' : 'BGI animation stage'} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs text-[#8BA3CC]">
           <span className="font-medium">Browser animation</span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono text-[#C8DCFF]">{LAST_STAR_C_SOURCES[edition].filename}</span>
+          <span className="font-mono text-[#C8DCFF]">{edition === 'compact' ? 'Cinematic 3D · PBR forest' : LAST_STAR_C_SOURCES[edition].filename}</span>
         </div>
         <div role="group" aria-label="Choose animation edition" className="flex items-center rounded-lg border border-[#2A3E68] bg-[#060A14] p-0.5">
           <button
@@ -180,18 +179,27 @@ export function BgiStage({
           </button>
         </div>
       </div>
-      {/* 640x480 Moonlight Display Frame */}
-      <div className="relative overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
-        <canvas
-          ref={canvasRef}
-          width={BGI_WIDTH}
-          height={BGI_HEIGHT}
-          data-testid="bgi-canvas"
-          data-edition={edition}
-          className="bgi-canvas block w-full aspect-[4/3] bg-black"
-        />
+      {/* Shared 4:3 stage. Compact uses WebGL; Original and Compressed keep the BGI canvas. */}
+      <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#1E2D4D] bg-[#04060D] shadow-[0_0_48px_rgba(124,166,232,0.08)]">
+        {edition === 'compact' ? (
+          <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-[#101b19] text-sm text-[#c7d7c8]">Preparing cinematic scene…</div>}><CinematicScene frameRef={frameRef} frame={frame} isPlaying={isPlaying} /></Suspense>
+        ) : (
+          <>
+            <canvas
+              ref={canvasRef}
+              width={BGI_WIDTH}
+              height={BGI_HEIGHT}
+              data-testid="bgi-canvas"
+              data-edition={edition}
+              className="bgi-canvas block h-full w-full bg-black"
+            />
+            {scanlines && (
+              <div aria-hidden="true" className="crt-scanlines pointer-events-none absolute inset-0 opacity-55" />
+            )}
+          </>
+        )}
         {!isPlaying && frame === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/35">
             <button
               type="button"
               onClick={onTogglePlay}
@@ -201,12 +209,6 @@ export function BgiStage({
               Play Animation
             </button>
           </div>
-        )}
-        {scanlines && (
-          <div
-            aria-hidden="true"
-            className="crt-scanlines pointer-events-none absolute inset-0 opacity-55"
-          />
         )}
       </div>
 
@@ -285,19 +287,21 @@ export function BgiStage({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleScanlines}
-              aria-pressed={scanlines}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                scanlines
-                  ? 'border-[#93B8F7]/60 bg-[#93B8F7]/15 text-[#D6E4FF]'
-                  : 'border-[#2A3E68] bg-[#131E38] text-[#8BA3CC] hover:text-[#E6EEFF]'
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-              CRT Scanlines
-            </button>
+            {edition !== 'compact' && (
+              <button
+                type="button"
+                onClick={onToggleScanlines}
+                aria-pressed={scanlines}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  scanlines
+                    ? 'border-[#93B8F7]/60 bg-[#93B8F7]/15 text-[#D6E4FF]'
+                    : 'border-[#2A3E68] bg-[#131E38] text-[#8BA3CC] hover:text-[#E6EEFF]'
+                }`}
+              >
+                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                CRT Scanlines
+              </button>
+            )}
           </div>
         </div>
 
