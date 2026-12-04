@@ -1,9 +1,10 @@
-import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Sparkles, useTexture } from '@react-three/drei';
 import { Bloom, EffectComposer, SSAO, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { getTimelineEntryAtFrame } from '../animation/timeline';
+import { generateFallbackForestPlacementData, generateForestPlacementData } from '../wasm/worldGenerator';
 
 interface CinematicSceneProps {
   frameRef: React.MutableRefObject<number>;
@@ -45,6 +46,15 @@ function ForestFloor() {
 }
 
 function ForestInstances() {
+  const [placementData, setPlacementData] = useState(() => generateFallbackForestPlacementData(91827, 64));
+  useEffect(() => {
+    let active = true;
+    void generateForestPlacementData(91827, 64).then((data) => {
+      if (active) setPlacementData(data);
+    });
+    return () => { active = false; };
+  }, []);
+
   const barkTextures = useTexture({
     map: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_diff_1k.jpg',
     normalMap: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_nor_gl_1k.jpg',
@@ -63,33 +73,28 @@ function ForestInstances() {
     const crown = new THREE.Object3D();
     const trunkMatrices: THREE.Matrix4[] = [];
     const crownMatrices: THREE.Matrix4[] = [];
-    let seed = 91827;
-    const random = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
 
-    for (let i = 0; i < 64; i += 1) {
-      const angle = random() * Math.PI * 2;
-      const radius = 7 + random() * 25;
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius - 4;
-      const height = 3.2 + random() * 3.2;
-      const width = 0.72 + random() * 0.72;
+    for (let i = 0; i < placementData.length / 4; i += 1) {
+      const x = placementData[i * 4];
+      const z = placementData[i * 4 + 1];
+      const scale = placementData[i * 4 + 2];
+      const rotation = placementData[i * 4 + 3];
+      const height = 3.2 + scale * 1.8;
+      const width = 0.7 + scale * 0.5;
       trunk.position.set(x, height * 0.5 - 0.1, z);
-      trunk.rotation.set(0, random() * Math.PI, (random() - 0.5) * 0.08);
+      trunk.rotation.set(0, rotation, Math.sin(rotation) * 0.035);
       trunk.scale.set(width * 0.28, height * 0.5, width * 0.28);
       trunk.updateMatrix();
       trunkMatrices.push(trunk.matrix.clone());
 
       crown.position.set(x, height + 0.15, z);
-      crown.rotation.set(0, random() * Math.PI, 0);
+      crown.rotation.set(0, rotation, 0);
       crown.scale.set(width * 1.05, height * 0.42, width * 0.9);
       crown.updateMatrix();
       crownMatrices.push(crown.matrix.clone());
     }
     return { trunkMatrices, crownMatrices };
-  }, []);
+  }, [placementData]);
 
   const rockMatrices = useMemo(() => {
     const dummy = new THREE.Object3D();
