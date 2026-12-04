@@ -81,7 +81,7 @@ function project3D(wx: number, wy: number, wz: number): { x: number; y: number; 
   const scale = 50000 / (500 + z);
   return {
     x: 320 + (wx * scale) / 100,
-    y: HORIZON + (z * 210) / 1000 - (wy * scale) / 100,
+    y: HORIZON + ((900 - z) * 210) / 1000 - (wy * scale) / 100,
     scale,
   };
 }
@@ -186,7 +186,7 @@ function drawGround(buf: BgiBuffer, frame: number, restored: boolean): void {
   line(buf, 324, 165, 420, 349, restored ? BgiColor.LIGHTRED : BgiColor.BLUE);
 
   for (let i = 0; i < 15; i++) {
-    const z = 40 + i * 42;
+    const z = 880 - i * 40;
     const left = project3D(-420, 0, z);
     const right = project3D(420, 0, z);
     line(buf, left.x, left.y, right.x, right.y,
@@ -283,8 +283,9 @@ function drawForest(buf: BgiBuffer, frame: number, restored: boolean, radiant: b
   drawMountains(buf, frame, radiant);
   drawGround(buf, frame, restored);
 
-  for (let i = TREE_LAYOUT.length - 1; i >= 0; i--) {
-    const [x, z, height, kind] = TREE_LAYOUT[i];
+  const treeOrder = [10, 9, 8, 11, 4, 2, 6, 0, 7, 3, 5, 1];
+  for (const index of treeOrder) {
+    const [x, z, height, kind] = TREE_LAYOUT[index];
     drawTree(buf, x, z, height, kind, restored, frame);
   }
 
