@@ -39,11 +39,17 @@ const GROUND_TEXTURES = {
 
 function ForestFloor() {
   const textures = useTexture(GROUND_TEXTURES);
+  const geometry = useMemo(() => {
+    const plane = new THREE.PlaneGeometry(90, 90, 1, 1);
+    plane.setAttribute('uv2', plane.attributes.uv);
+    return plane;
+  }, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   useMemo(() => {
     Object.values(textures).forEach((texture) => {
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(12, 12);
+      texture.repeat.set(36, 36);
       texture.anisotropy = 4;
     });
     textures.map.colorSpace = THREE.SRGBColorSpace;
@@ -52,7 +58,7 @@ function ForestFloor() {
 
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, -0.12, 0]} receiveShadow>
-      <planeGeometry args={[90, 90, 1, 1]} />
+      <primitive object={geometry} attach="geometry" />
       <meshStandardMaterial
         map={textures.map}
         normalMap={textures.normalMap}
@@ -84,6 +90,9 @@ function ForestInstances() {
   barkTextures.map.wrapS = barkTextures.map.wrapT = THREE.RepeatWrapping;
   barkTextures.normalMap.wrapS = barkTextures.normalMap.wrapT = THREE.RepeatWrapping;
   barkTextures.roughnessMap.wrapS = barkTextures.roughnessMap.wrapT = THREE.RepeatWrapping;
+  barkTextures.map.repeat.set(1, 6);
+  barkTextures.normalMap.repeat.set(1, 6);
+  barkTextures.roughnessMap.repeat.set(1, 6);
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
@@ -103,7 +112,7 @@ function ForestInstances() {
       const width = 0.7 + scale * 0.5;
       trunk.position.set(x, height * 0.5 - 0.1, z);
       trunk.rotation.set(0, rotation, Math.sin(rotation) * 0.035);
-      trunk.scale.set(width * 0.28, height * 0.5, width * 0.28);
+      trunk.scale.set(width * 0.28, height, width * 0.28);
       trunk.updateMatrix();
       trunkMatrices.push(trunk.matrix.clone());
 
