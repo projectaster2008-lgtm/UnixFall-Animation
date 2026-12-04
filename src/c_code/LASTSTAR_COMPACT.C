@@ -364,7 +364,7 @@ void drawMountains(int frame, int radiant)
 
 void drawGroundPlane(int frame, int restored)
 {
-    int i, x, z, sx, sy, scale, ex, ey;
+    int i, x, y, z, sx, sy, scale, ex, ey;
     int ground[8] = { 0, 158, 639, 158, 639, 349, 0, 349 };
     polygon(4, ground, restored ? GREEN : BLACK, restored ? GREEN : DARKGRAY);
 
