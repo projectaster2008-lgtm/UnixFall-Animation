@@ -19,7 +19,6 @@ import {
 } from '../animation/timeline';
 import { BgiBuffer } from '../bgi/BgiBuffer';
 import { renderBgiFrame } from '../bgi/renderScenes';
-import { renderCompactBgiFrame } from '../bgi/renderCompactScenes';
 import { renderCompressedBgiFrame } from '../bgi/renderCompressedScenes';
 import { LAST_STAR_C_SOURCES } from '../c_code/lastStarSources';
 import { CinematicScene } from '../three/CinematicScene';
