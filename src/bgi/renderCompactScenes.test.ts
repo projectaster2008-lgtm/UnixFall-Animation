@@ -125,6 +125,10 @@ test('browser Compact renderer mirrors the cinematic C atmosphere and material p
     '/* Bodice, sash and individual skirt folds. */',
     'Math.trunc(50000 / (500 + z))',
     '^ Math.imul(y | 0, 668265263)',
+    'Math.trunc(spread / 2)',
+    'Math.trunc(r / 2)',
+    'Math.trunc(r / 3)',
+    'Math.trunc((r * 2) / 3)',
   ]) {
     assert.ok(COMPACT_RENDERER_SOURCE.includes(token), `Expected browser parity feature: ${token}`);
   }
