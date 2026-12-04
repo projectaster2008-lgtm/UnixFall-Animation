@@ -53,3 +53,23 @@ test('compact renderer clamps invalid and out-of-range frame values safely', () 
   renderCompactBgiFrame(buffer, COMPACT_TOTAL_FRAMES - 1);
   assert.equal(checksum(buffer.pixels), lastFrame);
 });
+
+test('cinematic compact scenes render layered color and textured detail', () => {
+  const buffer = new BgiBuffer();
+  const sampleFrames = [0, 240, 420, 600, 840, 1080, 1260];
+
+  for (const frame of sampleFrames) {
+    renderCompactBgiFrame(buffer, frame);
+    const colors = new Set<string>();
+    let litPixels = 0;
+    for (let i = 0; i < buffer.pixels.length; i += 4) {
+      const r = buffer.pixels[i];
+      const g = buffer.pixels[i + 1];
+      const b = buffer.pixels[i + 2];
+      colors.add(`${r},${g},${b}`);
+      if (r + g + b > 45) litPixels++;
+    }
+    assert.ok(colors.size >= 8, `Frame ${frame} should use layered scene colors, got ${colors.size}`);
+    assert.ok(litPixels > 3000, `Frame ${frame} should contain a substantial rendered environment, got ${litPixels} lit pixels`);
+  }
+});
