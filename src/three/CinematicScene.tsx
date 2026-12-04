@@ -292,7 +292,7 @@ function SceneDirector({ frameRef, frame }: CinematicSceneProps) {
   );
 }
 
-function ForestWorld({ frameRef, frame, isMobile }: CinematicSceneProps & { isMobile: boolean }) {
+function ForestWorld({ frameRef, frame, isPlaying, isMobile }: CinematicSceneProps & { isMobile: boolean }) {
   return (
     <>
       <color attach="background" args={['#101b19']} />
