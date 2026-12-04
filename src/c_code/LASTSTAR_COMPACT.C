@@ -34,6 +34,9 @@ static Tree3D trees[TREE_COUNT];
 static int drawPage = 0;
 static int quitAnimation = 0;
 static int worldSeed = 1993;
+static const int TREE_DRAW_ORDER[TREE_COUNT] = {
+    10, 9, 8, 11, 4, 2, 6, 0, 7, 3, 5, 1
+};
 
 int findBGIPath(char *path);
 void initializePalette(void);
@@ -46,6 +49,9 @@ void drawStar(int x, int y, int size, int color);
 void drawSky(int frame, int radiant);
 void drawMountains(int frame, int radiant);
 void drawGroundPlane(int frame, int restored);
+void drawWaterStream(int frame, int restored);
+void drawFern3D(int wx, int wz, int frame, int restored);
+void drawForegroundCanopy(int frame, int restored);
 void drawTree3D(int wx, int wz, int height, int kind, int alive, int frame);
 void drawForest(int frame, int restored, int radiant);
 void drawFlower3D(int wx, int wz, int frame, int color);
@@ -53,6 +59,8 @@ void drawParticle(int x, int y, int frame, int color);
 void drawLightBeam(int x, int top, int bottom, int width, int color, int frame);
 void drawBoy(int x, int y, int frame, int fading, int reaching);
 void drawGirl(int x, int y, int frame, int raised, int nature, int kneeling);
+void drawBoyPerspective(int wx, int wz, int frame, int fading, int reaching);
+void drawGirlPerspective(int wx, int wz, int frame, int raised, int nature, int kneeling);
 void drawButterfly(int x, int y, int frame, int color);
 void drawRabbit(int x, int y, int hop);
 void drawDeer(int x, int y, int frame);
@@ -86,8 +94,10 @@ static int wave(int frame, int speed, int span)
 static int noise2(int x, int y, int seed)
 {
     unsigned long n;
-    n = (unsigned long)(x * 374761393L + y * 668265263L + seed * 1442695041L);
-    n = (n ^ (n >> 13)) * 1274126177L;
+    n = ((unsigned long)x * 374761393UL) ^
+        ((unsigned long)y * 668265263UL) ^
+        ((unsigned long)seed * 1442695041UL);
+    n = (n ^ (n >> 13)) * 1274126177UL;
     return (int)((n ^ (n >> 16)) & 32767);
 }
 
@@ -146,8 +156,9 @@ void project3D(int wx, int wy, int wz, int *sx, int *sy, int *scale)
     if (wz > 900) wz = 900;
     k = 50000 / (500 + wz);
     *scale = k;
-    *sx = 320 + (wx * k) / 100;
-    *sy = HORIZON + ((900 - wz) * 210) / 1000 - (wy * k) / 100;
+    *sx = 320 + (int)(((long)wx * (long)k) / 100L);
+    *sy = HORIZON + (int)(((long)(900 - wz) * 210L) / 1000L)
+        - (int)(((long)wy * (long)k) / 100L);
 }
 
 int findBGIPath(char *path)
@@ -283,6 +294,12 @@ void drawSky(int frame, int radiant)
     filledCircle(520, 62, 34, LIGHTGRAY);
     filledCircle(532, 54, 30, BLUE);
     ellipseLine(520, 62, 23, 23, LIGHTCYAN);
+    /* Small crater faces and reflected rims give the moon a stone-like surface. */
+    filledCircle(504, 53, 5, LIGHTBLUE);
+    filledCircle(503, 52, 3, DARKGRAY);
+    filledCircle(515, 72, 4, LIGHTBLUE);
+    filledCircle(514, 71, 2, DARKGRAY);
+    ellipseLine(528, 43, 4, 3, WHITE);
     filledCircle(520, 62, 3, WHITE);
 
     for (i = 0; i < STAR_COUNT; ++i) {
@@ -328,6 +345,13 @@ void drawMountains(int frame, int radiant)
 
     lineColor(88, 106, 112, 126, LIGHTGRAY);
     lineColor(455, 102, 477, 127, LIGHTGRAY);
+    /* Snow and mineral faces catch the moonlight on the far ridge. */
+    {
+        int snowLeft[8] = { 88, 108, 99, 115, 112, 126, 103, 119 };
+        int snowRight[8] = { 455, 104, 466, 113, 477, 127, 466, 118 };
+        polygon(4, snowLeft, LIGHTGRAY, LIGHTBLUE);
+        polygon(4, snowRight, LIGHTGRAY, LIGHTBLUE);
+    }
     for (i = 0; i < 22; ++i) {
         int x = (i * 31 + frame / 3) % 640;
         int y = 145 + (i * 7) % 25;
@@ -337,7 +361,6 @@ void drawMountains(int frame, int radiant)
 
 void drawGroundPlane(int frame, int restored)
 {
-    static int treeOrder[TREE_COUNT] = { 10, 9, 8, 11, 4, 2, 6, 0, 7, 3, 5, 1 };
     int i, x, z, sx, sy, scale, ex, ey;
     int ground[8] = { 0, 158, 639, 158, 639, 349, 0, 349 };
     polygon(4, ground, restored ? GREEN : BLACK, restored ? GREEN : DARKGRAY);
@@ -392,7 +415,50 @@ void drawGroundPlane(int frame, int restored)
                         restored ? LIGHTGRAY : DARKGRAY);
         }
     }
+    drawWaterStream(frame, restored);
     (void)frame;
+}
+
+void drawWaterStream(int frame, int restored)
+{
+    int i, j, y1, y2, c1, c2, w1, w2, p[8], shimmer, sx;
+
+    /* A winding ribbon of moonlit water gives the ground a readable 3D path. */
+    for (i = 0; i < 7; ++i) {
+        y1 = 166 + i * 25;
+        y2 = y1 + 27;
+        c1 = 320 - i * 11 + wave(frame + i * 13, 2, 2 + i);
+        c2 = 320 - (i + 1) * 11 + wave(frame + (i + 1) * 13, 2, 3 + i);
+        w1 = 4 + i * 4;
+        w2 = 4 + (i + 1) * 4;
+        p[0] = c1 - w1; p[1] = y1;
+        p[2] = c1 + w1; p[3] = y1;
+        p[4] = c2 + w2; p[5] = y2;
+        p[6] = c2 - w2; p[7] = y2;
+        polygon(4, p, restored ? CYAN : BLUE,
+                restored ? LIGHTBLUE : DARKGRAY);
+        lineColor(c1 - w1, y1, c2 - w2, y2,
+                  restored ? LIGHTCYAN : LIGHTBLUE);
+        lineColor(c1 + w1, y1, c2 + w2, y2,
+                  restored ? LIGHTGREEN : DARKGRAY);
+
+        for (j = 0; j < 4; ++j) {
+            shimmer = (frame + i * 11 + j * 7) % 19;
+            if (shimmer < 14) {
+                sx = c1 - w1 + 2 + ((j * 3 + frame / 4 + i) % (w1 * 2 - 3));
+                lineColor(sx, y1 + 4 + j * 4,
+                          sx + 2 + (j % 3), y1 + 4 + j * 4,
+                          restored ? ((j & 1) ? WHITE : LIGHTCYAN)
+                                   : ((j & 1) ? LIGHTBLUE : CYAN));
+            }
+        }
+    }
+
+    for (i = 0; i < 5; ++i) {
+        int x = 250 + i * 7 + wave(frame + i * 9, 5, 3);
+        int y = 285 + i * 7;
+        ellipseLine(x, y, 8 + i * 3, 2 + i, restored ? LIGHTCYAN : LIGHTBLUE);
+    }
 }
 
 void drawTree3D(int wx, int wz, int height, int kind, int alive, int frame)
@@ -416,6 +482,16 @@ void drawTree3D(int wx, int wz, int height, int kind, int alive, int frame)
               topY + crown / 2, LIGHTRED);
     lineColor(x + trunkW / 2, y - 2, topX + trunkW / 3,
               topY + crown / 2, DARKGRAY);
+    /* Bark striations scale with depth, like a restrained material texture. */
+    if (scale > 34) {
+        int bark;
+        for (bark = 0; bark < 4; ++bark) {
+            int by = y - 8 - bark * (height / 11);
+            int bx = x - trunkW / 2 + (bark % 2) * trunkW;
+            lineColor(bx, by, bx + (kind == 1 ? 2 : -2), by - 5,
+                      (bark & 1) ? BROWN : LIGHTRED);
+        }
+    }
 
     /* Branches grow out of the trunk, not just a flat stick silhouette. */
     lineColor(topX, topY + crown, topX - side * crown, topY + crown * 2, BROWN);
@@ -434,7 +510,10 @@ void drawTree3D(int wx, int wz, int height, int kind, int alive, int frame)
             filledCircle(topX + crown / 2, topY + crown / 2, crown, leaf);
             filledCircle(topX, topY - crown / 3, crown, LIGHTGREEN);
             filledCircle(topX - crown / 3, topY + crown / 3, crown / 2, LIGHTCYAN);
+            filledCircle(topX - crown / 4, topY + crown / 5, crown / 2, LIGHTGREEN);
             ellipseLine(topX, topY + crown / 3, crown, crown, GREEN);
+            lineColor(topX - crown / 2, topY + crown / 2,
+                      topX + crown / 2, topY + crown, DARKGRAY);
         }
         lineColor(topX - crown / 2, topY, topX - crown, topY + crown,
                   LIGHTCYAN);
@@ -469,6 +548,33 @@ void drawFlower3D(int wx, int wz, int frame, int color)
     if ((frame + wx) % 17 < 3) drawStar(x + r * 2, y - r * 7, 2, WHITE);
 }
 
+void drawFern3D(int wx, int wz, int frame, int restored)
+{
+    int x, y, scale, sway, stem, i, spread, lift, leafColor;
+    project3D(wx, 0, wz, &x, &y, &scale);
+    if (x < 4 || x > 636 || y < 166 || y > 348) return;
+    stem = clampi(scale / 4, 4, 15);
+    sway = wave(frame + wx, 5, 2 + stem / 6);
+    leafColor = restored ? LIGHTGREEN : DARKGRAY;
+    lineColor(x, y, x + sway, y - stem, restored ? GREEN : BROWN);
+    for (i = 0; i < 4; ++i) {
+        lift = stem * (i + 1) / 4;
+        spread = stem * (4 - i) / 5;
+        lineColor(x + sway * i / 4, y - lift,
+                  x - spread + sway, y - lift - spread / 2, leafColor);
+        lineColor(x + sway * i / 4, y - lift,
+                  x + spread + sway, y - lift - spread / 2, leafColor);
+        if (scale > 34) {
+            filledCircle(x - spread + sway, y - lift - spread / 2,
+                         clampi(scale / 36, 1, 2),
+                         restored ? LIGHTCYAN : BROWN);
+            filledCircle(x + spread + sway, y - lift - spread / 2,
+                         clampi(scale / 36, 1, 2), leafColor);
+        }
+    }
+    drawStar(x + sway, y - stem - 2, 1, restored ? YELLOW : DARKGRAY);
+}
+
 void drawForest(int frame, int restored, int radiant)
 {
     int i;
@@ -478,7 +584,7 @@ void drawForest(int frame, int restored, int radiant)
 
     /* Far silhouettes first, foreground trees last: actual depth layering. */
     for (i = 0; i < TREE_COUNT; ++i) {
-        int idx = treeOrder[i];
+        int idx = TREE_DRAW_ORDER[i];
         drawTree3D(trees[idx].x, trees[idx].z, trees[idx].height,
                    trees[idx].kind, restored, frame);
     }
@@ -502,6 +608,12 @@ void drawForest(int frame, int restored, int radiant)
         }
     }
 
+    /* Ferns and low plants establish foreground scale beside the stream. */
+    for (i = 0; i < 10; ++i) {
+        int side = (i & 1) ? 1 : -1;
+        drawFern3D(side * (92 + i * 15), 160 + i * 66, frame, restored);
+    }
+
     /* Floating pollen / fireflies, with depth-dependent size. */
     for (i = 0; i < 34; ++i) {
         int wx = (noise2(i, 31, 7) % 680) - 340;
@@ -517,6 +629,57 @@ void drawForest(int frame, int restored, int radiant)
             if (scale > 55 && i % 4 == 0) filledCircle(x, y, 1, col);
         }
     }
+    drawForegroundCanopy(frame, restored);
+}
+
+void drawForegroundCanopy(int frame, int restored)
+{
+    int left[12], right[12], i, x, y, leaf;
+    left[0] = 0; left[1] = 142;
+    left[2] = 18; left[3] = 154;
+    left[4] = 34; left[5] = 202;
+    left[6] = 53; left[7] = 258;
+    left[8] = 27; left[9] = 316;
+    left[10] = 0; left[11] = 337;
+    right[0] = 640; right[1] = 136;
+    right[2] = 622; right[3] = 153;
+    right[4] = 604; right[5] = 207;
+    right[6] = 586; right[7] = 264;
+    right[8] = 615; right[9] = 318;
+    right[10] = 640; right[11] = 338;
+    polygon(6, left, BLACK, DARKGRAY);
+    polygon(6, right, BLACK, DARKGRAY);
+
+    /* Heavy roots and branches frame the scene without flattening its center. */
+    lineColor(2, 322, 44, 278, BROWN);
+    lineColor(18, 300, 71, 286, DARKGRAY);
+    lineColor(638, 323, 598, 277, BROWN);
+    lineColor(620, 301, 571, 286, DARKGRAY);
+    lineColor(20, 184, 88 + wave(frame, 3, 4), 150, DARKGRAY);
+    lineColor(620, 188, 548 + wave(frame + 11, 3, 4), 151, DARKGRAY);
+
+    for (i = 0; i < 7; ++i) {
+        x = 18 + i * 8;
+        y = 168 + i * 13;
+        lineColor(x, y, x + 34 + i * 2, y - 22, DARKGRAY);
+        lineColor(622 - x, y + 4, 588 - i * 2, y - 20, DARKGRAY);
+        if (restored) {
+            leaf = (i & 1) ? LIGHTGREEN : GREEN;
+            filledCircle(x + 28 + i * 2, y - 24, 4 + (i % 3), leaf);
+            filledCircle(592 - i * 2, y - 22, 4 + (i % 3), LIGHTGREEN);
+            lineColor(x + 23 + i * 2, y - 20, x + 34 + i * 2, y - 28, LIGHTCYAN);
+        } else {
+            lineColor(x + 30 + i * 2, y - 28, x + 38 + i * 2, y - 36, DARKGRAY);
+            lineColor(590 - i * 2, y - 24, 582 - i * 2, y - 34, DARKGRAY);
+        }
+    }
+    /* Tiny glints make the living canopy respond to the restored light. */
+    if (restored) {
+        for (i = 0; i < 6; ++i) {
+            drawParticle(28 + i * 11, 218 + (i % 3) * 22, frame + i, YELLOW);
+            drawParticle(612 - i * 11, 220 + (i % 3) * 20, frame + i + 4, LIGHTCYAN);
+        }
+    }
 }
 
 void drawParticle(int x, int y, int frame, int color)
@@ -528,13 +691,25 @@ void drawParticle(int x, int y, int frame, int color)
 void drawLightBeam(int x, int top, int bottom, int width, int color, int frame)
 {
     int drift = wave(frame, 4, width / 4);
-    int p[8];
+    int p[8], inner[8], core[8], midColor;
+    midColor = (color == LIGHTGREEN) ? GREEN :
+               (color == LIGHTCYAN) ? LIGHTBLUE : DARKGRAY;
     p[0] = x - width / 5 + drift; p[1] = top;
     p[2] = x + width / 5 + drift; p[3] = top;
     p[4] = x + width + drift; p[5] = bottom;
     p[6] = x - width + drift; p[7] = bottom;
     polygon(4, p, color, color);
-    lineColor(x + drift, top, x + width / 2 + drift, bottom, LIGHTCYAN);
+    inner[0] = x - width / 9 + drift; inner[1] = top;
+    inner[2] = x + width / 9 + drift; inner[3] = top;
+    inner[4] = x + (width * 2) / 3 + drift; inner[5] = bottom;
+    inner[6] = x - (width * 2) / 3 + drift; inner[7] = bottom;
+    polygon(4, inner, midColor, midColor);
+    core[0] = x - 1 + drift; core[1] = top;
+    core[2] = x + 1 + drift; core[3] = top;
+    core[4] = x + width / 4 + drift; core[5] = bottom;
+    core[6] = x - width / 4 + drift; core[7] = bottom;
+    polygon(4, core, LIGHTCYAN, LIGHTCYAN);
+    lineColor(x + drift, top, x + width / 2 + drift, bottom, WHITE);
 }
 
 void drawBoy(int x, int y, int frame, int fading, int reaching)
@@ -587,6 +762,11 @@ void drawBoy(int x, int y, int frame, int fading, int reaching)
     lineColor(x + 10, headY + 18, x + (reaching ? 32 : 23), y - 15 - armLift, LIGHTBLUE);
     lineColor(x + (reaching ? 32 : 23), y - 15 - armLift,
               x + (reaching ? 38 : 28), y - 17 - armLift, LIGHTCYAN);
+
+    /* A small star-core and cloth folds help the cloak read as a character, not a blob. */
+    drawStar(x, y - 22, 3, fading ? LIGHTGRAY : YELLOW);
+    lineColor(x - 2, y - 9, x - 5, y + 4, fading ? DARKGRAY : LIGHTCYAN);
+    lineColor(x + 5, y - 9, x + 8, y + 2, fading ? DARKGRAY : LIGHTBLUE);
 
     if (fading) {
         int i;
@@ -650,6 +830,11 @@ void drawGirl(int x, int y, int frame, int raised, int nature, int kneeling)
         lineColor(x + 8, skirtY - 1, x + 25, y + 12, BROWN);
     }
 
+    /* A jewel and fine seams give the dress a more intentional silhouette. */
+    filledCircle(x, headY + 22, 3, nature ? YELLOW : LIGHTMAGENTA);
+    lineColor(x - 15, skirtY - 2, x, skirtY + 2, nature ? LIGHTCYAN : LIGHTRED);
+    lineColor(x, skirtY + 2, x + 15, skirtY - 2, nature ? LIGHTGREEN : LIGHTRED);
+
     if (nature) {
         lineColor(x - 14, headY - 12, x - 23, headY - 25, LIGHTGREEN);
         lineColor(x, headY - 17, x, headY - 32, LIGHTGREEN);
@@ -658,6 +843,149 @@ void drawGirl(int x, int y, int frame, int raised, int nature, int kneeling)
         drawParticle(x - 28, headY - 20, frame, LIGHTCYAN);
         drawParticle(x + 30, headY - 9, frame + 4, YELLOW);
     }
+}
+
+static int depthUnit(int value, int scale)
+{
+    return (int)(((long)value * (long)scale) / 45L);
+}
+
+void drawBoyPerspective(int wx, int wz, int frame, int fading, int reaching)
+{
+    int x, groundY, scale, unit, headY, headR, aura, cloak[12];
+    project3D(wx, 0, wz, &x, &groundY, &scale);
+    if (x < 28 || x > 612 || groundY < 160 || groundY > 342) return;
+    unit = clampi(scale, 28, 58);
+    headR = clampi(depthUnit(15, unit), 6, 19);
+    headY = groundY - depthUnit(52, unit) + wave(frame, 8, depthUnit(2, unit));
+    aura = depthUnit(30, unit) + frame % 5;
+
+    ellipseLine(x, groundY + depthUnit(2, unit), depthUnit(22, unit),
+                depthUnit(5, unit), DARKGRAY);
+    ellipseLine(x, groundY - depthUnit(25, unit), aura + depthUnit(12, unit),
+                depthUnit(45, unit), fading ? DARKGRAY : BLUE);
+    if (!fading) {
+        ellipseLine(x, groundY - depthUnit(25, unit), aura,
+                    depthUnit(36, unit), LIGHTBLUE);
+        ellipseLine(x, groundY - depthUnit(25, unit), aura - 4,
+                    depthUnit(28, unit), LIGHTCYAN);
+    }
+
+    filledCircle(x, headY, headR, fading ? LIGHTGRAY : LIGHTBLUE);
+    filledCircle(x - depthUnit(2, unit), headY - depthUnit(4, unit),
+                 depthUnit(11, unit), fading ? LIGHTGRAY : WHITE);
+    filledCircle(x + depthUnit(4, unit), headY - depthUnit(10, unit),
+                 depthUnit(8, unit), fading ? DARKGRAY : LIGHTCYAN);
+    filledCircle(x - depthUnit(4, unit), headY, 1, BLACK);
+    filledCircle(x + depthUnit(4, unit), headY, 1, BLACK);
+
+    cloak[0] = x - depthUnit(12, unit); cloak[1] = headY + depthUnit(10, unit);
+    cloak[2] = x + depthUnit(12, unit); cloak[3] = headY + depthUnit(10, unit);
+    cloak[4] = x + depthUnit(19, unit); cloak[5] = groundY - depthUnit(7, unit);
+    cloak[6] = x + depthUnit(9, unit); cloak[7] = groundY - depthUnit(2, unit);
+    cloak[8] = x; cloak[9] = groundY + depthUnit(9, unit);
+    cloak[10] = x - depthUnit(18, unit); cloak[11] = groundY - depthUnit(4, unit);
+    polygon(6, cloak, fading ? DARKGRAY : LIGHTBLUE,
+            fading ? DARKGRAY : LIGHTCYAN);
+    quad(x - depthUnit(10, unit), headY + depthUnit(14, unit),
+         x - depthUnit(1, unit), headY + depthUnit(12, unit),
+         x - depthUnit(2, unit), groundY,
+         x - depthUnit(16, unit), groundY - depthUnit(4, unit),
+         fading ? LIGHTGRAY : LIGHTCYAN, fading ? DARKGRAY : WHITE);
+    quad(x, headY + depthUnit(12, unit),
+         x + depthUnit(10, unit), headY + depthUnit(14, unit),
+         x + depthUnit(17, unit), groundY - depthUnit(6, unit),
+         x - depthUnit(2, unit), groundY,
+         fading ? DARKGRAY : BLUE, fading ? DARKGRAY : LIGHTBLUE);
+
+    lineColor(x - depthUnit(9, unit), headY + depthUnit(17, unit),
+              x - depthUnit(23, unit), groundY - depthUnit(14, unit), LIGHTBLUE);
+    lineColor(x + depthUnit(9, unit), headY + depthUnit(17, unit),
+              x + depthUnit(reaching ? 33 : 22, unit),
+              groundY - depthUnit(reaching ? 22 : 14, unit), LIGHTBLUE);
+    if (!fading) drawStar(x, groundY - depthUnit(26, unit),
+                          clampi(unit / 14, 2, 4), LIGHTCYAN);
+    if (fading) {
+        int i;
+        for (i = 0; i < 10; ++i) {
+            int px = x - depthUnit(23, unit) + (i * 7 + frame * 2) % depthUnit(48, unit);
+            int py = groundY - depthUnit(10, unit) - ((frame * 2 + i * 13) % depthUnit(76, unit));
+            putpixel(px, py, (i & 1) ? LIGHTCYAN : WHITE);
+        }
+    }
+}
+
+void drawGirlPerspective(int wx, int wz, int frame, int raised, int nature, int kneeling)
+{
+    int x, groundY, scale, unit, headY, headR, skirtY, dress[10];
+    int armY, hairColor, dressColor;
+    project3D(wx, 0, wz, &x, &groundY, &scale);
+    if (x < 28 || x > 612 || groundY < 160 || groundY > 342) return;
+    unit = clampi(scale, 28, 58);
+    headR = clampi(depthUnit(13, unit), 5, 17);
+    headY = groundY - depthUnit(54, unit) + wave(frame, 6, depthUnit(2, unit));
+    skirtY = groundY + depthUnit(kneeling ? 5 : 18, unit);
+    armY = raised ? groundY - depthUnit(58, unit)
+                  : kneeling ? groundY - depthUnit(2, unit)
+                             : groundY - depthUnit(15, unit);
+    hairColor = nature ? LIGHTGREEN : BROWN;
+    dressColor = nature ? GREEN : MAGENTA;
+
+    ellipseLine(x, groundY + depthUnit(4, unit), depthUnit(21, unit),
+                depthUnit(5, unit), DARKGRAY);
+    if (nature) {
+        ellipseLine(x, groundY - depthUnit(28, unit), depthUnit(39, unit),
+                    depthUnit(56, unit), LIGHTGREEN);
+        ellipseLine(x, groundY - depthUnit(28, unit), depthUnit(31, unit),
+                    depthUnit(47, unit), LIGHTCYAN);
+    }
+    filledCircle(x, headY - depthUnit(2, unit), headR + depthUnit(4, unit), hairColor);
+    filledCircle(x - depthUnit(10, unit), headY + depthUnit(5, unit),
+                 depthUnit(7, unit), hairColor);
+    filledCircle(x + depthUnit(10, unit), headY + depthUnit(5, unit),
+                 depthUnit(7, unit), hairColor);
+    filledCircle(x, headY + 1, headR, LIGHTRED);
+    filledCircle(x - depthUnit(4, unit), headY, 1, BLACK);
+    filledCircle(x + depthUnit(4, unit), headY, 1, BLACK);
+
+    dress[0] = x - depthUnit(9, unit); dress[1] = headY + depthUnit(13, unit);
+    dress[2] = x + depthUnit(9, unit); dress[3] = headY + depthUnit(13, unit);
+    dress[4] = x + depthUnit(22, unit); dress[5] = skirtY;
+    dress[6] = x - depthUnit(22, unit); dress[7] = skirtY;
+    dress[8] = dress[0]; dress[9] = dress[1];
+    polygon(5, dress, dressColor, nature ? LIGHTGREEN : LIGHTRED);
+    quad(x - depthUnit(7, unit), headY + depthUnit(17, unit),
+         x + depthUnit(2, unit), headY + depthUnit(17, unit),
+         x + depthUnit(8, unit), skirtY - 2,
+         x - depthUnit(12, unit), skirtY - 2,
+         nature ? LIGHTGREEN : LIGHTRED, nature ? LIGHTCYAN : LIGHTMAGENTA);
+    lineColor(x, headY + depthUnit(18, unit), x, skirtY - 1, YELLOW);
+    lineColor(x - depthUnit(8, unit), headY + depthUnit(19, unit),
+              x - depthUnit(18, unit), armY, LIGHTRED);
+    lineColor(x + depthUnit(8, unit), headY + depthUnit(19, unit),
+              x + depthUnit(18, unit), raised ? armY + depthUnit(8, unit) : armY,
+              LIGHTRED);
+    if (!kneeling) {
+        lineColor(x - depthUnit(7, unit), skirtY - 1,
+                  x - depthUnit(10, unit), groundY + depthUnit(28, unit), BROWN);
+        lineColor(x + depthUnit(7, unit), skirtY - 1,
+                  x + depthUnit(10, unit), groundY + depthUnit(28, unit), BROWN);
+    } else {
+        lineColor(x - depthUnit(7, unit), skirtY - 1,
+                  x - depthUnit(23, unit), groundY + depthUnit(10, unit), BROWN);
+        lineColor(x + depthUnit(7, unit), skirtY - 1,
+                  x + depthUnit(23, unit), groundY + depthUnit(10, unit), BROWN);
+    }
+    if (nature) {
+        lineColor(x - depthUnit(12, unit), headY - depthUnit(11, unit),
+                  x - depthUnit(21, unit), headY - depthUnit(23, unit), LIGHTGREEN);
+        lineColor(x, headY - depthUnit(16, unit),
+                  x, headY - depthUnit(31, unit), LIGHTGREEN);
+        lineColor(x + depthUnit(12, unit), headY - depthUnit(11, unit),
+                  x + depthUnit(21, unit), headY - depthUnit(23, unit), LIGHTGREEN);
+        drawStar(x, headY - depthUnit(32, unit), 3, YELLOW);
+    }
+    if (raised) drawParticle(x, headY - depthUnit(38, unit), frame, LIGHTCYAN);
 }
 
 void drawButterfly(int x, int y, int frame, int color)
@@ -831,24 +1159,25 @@ void sceneTwo(int frame)
 
 void sceneThree(int frame)
 {
-    int x = 245 + wave(frame, 3, 80);
+    int worldX = -150 + (frame * 118) / 180;
+    int worldZ = 820 - (frame * 300) / 180;
     int z;
     drawForest(frame, 0, 0);
     for (z = 0; z < 3; ++z)
         drawLightBeam(120 + z * 190, 150, 294, 35, DARKGRAY, frame + z * 12);
     drawAnimals(frame, 0);
-    drawBoy(x, 286 + wave(frame, 7, 3), frame, 0, 0);
-    drawParticle(x - 45, 252, frame, LIGHTCYAN);
-    drawParticle(x + 43, 224, frame + 7, LIGHTBLUE);
+    drawBoyPerspective(worldX, worldZ, frame, 0, 0);
+    drawParticle(300 + wave(frame, 5, 18), 215, frame, LIGHTCYAN);
+    drawParticle(345 + wave(frame + 7, 4, 16), 196, frame + 7, LIGHTBLUE);
     drawCaption("He wanders through a world that has forgotten how to bloom.");
 }
 
 void sceneFour(int frame)
 {
-    int girlX = 470 - frame / 2;
+    int girlWorldX = 190 - frame;
     drawForest(frame, 0, 0);
-    drawBoy(245, 287, frame, 0, 1);
-    drawGirl(girlX, 290, frame, 0, 0, 0);
+    drawBoyPerspective(-62, 475, frame, 0, 1);
+    drawGirlPerspective(girlWorldX, 475, frame, 0, 0, 0);
     drawButterfly(335 + wave(frame, 6, 28), 220, frame, LIGHTMAGENTA);
     drawLightBeam(455, 155, 287, 24, BLUE, frame);
     if (frame < 65) drawCaption("A second presence enters the moonlit clearing.");
@@ -860,12 +1189,12 @@ void sceneFive(int frame)
     int fade = frame > 42;
     int i;
     drawForest(frame, 0, 0);
-    if (frame < 145) drawBoy(260, 287, frame, fade, 1);
-    drawGirl(390, 290, frame, 0, 0, frame > 155);
+    if (frame < 145) drawBoyPerspective(-62, 475, frame, fade, 1);
+    drawGirlPerspective(82, 475, frame, frame >= 65 && frame < 150, 0, frame > 155);
     if (frame > 50) {
         for (i = 0; i < 28; ++i) {
-            int x = 260 + wave(frame + i * 7, 9, 40 + i);
-            int y = 260 - ((frame - 50) * 2 + i * 13) % 110;
+            int x = 285 + wave(frame + i * 7, 9, 34 + i);
+            int y = 242 - ((frame - 50) * 2 + i * 13) % 105;
             drawParticle(x, y, frame + i, (i & 1) ? WHITE : LIGHTCYAN);
         }
     }
