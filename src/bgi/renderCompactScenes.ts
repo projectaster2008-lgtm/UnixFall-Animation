@@ -285,13 +285,13 @@ function drawTreeRoots(
     restored ? BgiColor.LIGHTRED : BgiColor.BROWN);
 
   if (restored) {
-    filledCircle(buf, x - spread / 2, y + reach, 1 + Math.trunc(reach / 5), tipColor);
-    filledCircle(buf, x + spread / 2, y + reach, 1 + Math.trunc(reach / 5), BgiColor.GREEN);
+    filledCircle(buf, x - Math.trunc(spread / 2), y + reach, 1 + Math.trunc(reach / 5), tipColor);
+    filledCircle(buf, x + Math.trunc(spread / 2), y + reach, 1 + Math.trunc(reach / 5), BgiColor.GREEN);
     buf.putpixel(x - spread, py(y + reach), BgiColor.YELLOW);
     buf.putpixel(x + spread, py(y + reach), BgiColor.LIGHTCYAN);
   } else {
-    line(buf, x - spread / 2, y + reach, x - spread, y + reach * 2, BgiColor.BROWN);
-    line(buf, x + spread / 2, y + reach, x + spread, y + reach * 2, BgiColor.BROWN);
+    line(buf, x - Math.trunc(spread / 2), y + reach, x - spread, y + reach * 2, BgiColor.BROWN);
+    line(buf, x + Math.trunc(spread / 2), y + reach, x + spread, y + reach * 2, BgiColor.BROWN);
   }
 }
 
@@ -338,18 +338,18 @@ function drawGroundRelics(buf: BgiBuffer, frame: number, restored: boolean): voi
       : (i % 3 === 0 ? BgiColor.DARKGRAY : BgiColor.BROWN);
     polygon(buf, [
       point.x - r, point.y,
-      point.x - r / 2, point.y - r / 2,
-      point.x + r, point.y - r / 3,
-      point.x + (r * 2) / 3, point.y + r / 2,
-      point.x - r / 2, point.y + r / 2,
+      point.x - Math.trunc(r / 2), point.y - Math.trunc(r / 2),
+      point.x + r, point.y - Math.trunc(r / 3),
+      point.x + Math.trunc((r * 2) / 3), point.y + Math.trunc(r / 2),
+      point.x - Math.trunc(r / 2), point.y + Math.trunc(r / 2),
     ], stoneColor, restored ? BgiColor.LIGHTRED : BgiColor.DARKGRAY);
     if (r > 3) {
-      line(buf, point.x - r / 2, point.y - 1, point.x + r / 2, point.y - 2,
+      line(buf, point.x - Math.trunc(r / 2), point.y - 1, point.x + Math.trunc(r / 2), point.y - 2,
         restored ? BgiColor.LIGHTGRAY : BgiColor.LIGHTRED);
     }
     if (i % 4 === 0) {
       buf.putpixel(point.x - r, py(point.y - r), restored ? BgiColor.LIGHTGREEN : BgiColor.DARKGRAY);
-      buf.putpixel(point.x + r, py(point.y + r / 2), restored ? BgiColor.YELLOW : BgiColor.BROWN);
+      buf.putpixel(point.x + r, py(point.y + Math.trunc(r / 2)), restored ? BgiColor.YELLOW : BgiColor.BROWN);
     }
   }
 
